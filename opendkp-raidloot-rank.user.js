@@ -310,8 +310,8 @@
     .odr-btn.odr-badgebtn:hover{filter:brightness(1.25)}
     .odr-ib{display:inline-block;position:relative;box-sizing:border-box;border:2px solid #6b7785;border-radius:5px;background:#0b0e12 center/cover no-repeat;vertical-align:middle;line-height:normal}
     .odr-ib-good{border-color:#2f9e52;box-shadow:0 0 0 1px #2f9e5288}.odr-ib-ok{border-color:#c9a227}.odr-ib-meh{border-color:#6b7785}
-    .odr-ib-no{border-color:#b04040;filter:grayscale(1) brightness(.7)}.odr-ib-pending,.odr-ib-unknown{border-color:#3a4452}
-    .odr-ib b{position:absolute;right:-3px;bottom:-4px;font:800 12px/1 system-ui,sans-serif;color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 0 3px #000,1px 1px 0 #000}
+    .odr-ib-no{border-color:#d04848}.odr-ib-no::after{content:'';position:absolute;inset:0;border-radius:3px;background:#0b0e12aa}.odr-ib-pending,.odr-ib-unknown{border-color:#3a4452}
+    .odr-ib b{z-index:1;position:absolute;right:-3px;bottom:-4px;font:800 12px/1 system-ui,sans-serif;color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 0 3px #000,1px 1px 0 #000}
     .odr-ib-no b{color:#ff8a80;filter:none}
     .odr-mini{display:inline-block;vertical-align:-2px;margin-right:4px;line-height:0}
 
