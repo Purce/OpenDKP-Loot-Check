@@ -1,0 +1,81 @@
+# OpenDKP Loot Check
+
+Shows, right on the OpenDKP bidding page, how good an auctioned item is for **your** classes:
+its RaidLoot stats, its rank for your class/slot/expansion ("#2 of 50 · 95% of best"), whether
+your classes can use it at all, and the best HoT armor Remnant per slot. Saves the copy-paste
+between OpenDKP and RaidLoot.
+
+It's about 600 lines of plain, readable JavaScript in one file: no frameworks, no minifying,
+no tracking. You can read all of it before you install it.
+
+## What it does and doesn't do
+
+**Does**
+- On `*.opendkp.com` pages, reads auction item names already shown on the page and adds a
+  🔍 button and a side panel.
+- Looks those names up on **raidloot.com** (normal page requests, the same ones your browser makes
+  when you search there). Item icons load from `cdn.raidloot.com`.
+- Saves your panel settings (classes, sort order, expansion) in the browser's local storage.
+
+**Doesn't**
+- Read or send your OpenDKP login, cookies, DKP, characters or bids. It never talks to the OpenDKP server.
+- Send anything anywhere except raidloot.com. The only thing it sends there is the
+  item name and your class/slot/expansion filter, inside the RaidLoot search URL.
+- Send cookies to RaidLoot (`credentials: 'omit'`), run remote code, or update itself
+  from anywhere other than Firefox's normal add-on updates.
+
+**Where to check this in the code**
+- `background.js` (20 lines): the only code that makes network requests; it refuses anything that isn't `https://raidloot.com`.
+- `opendkp-raidloot-rank.user.js`: everything else (the panel, parsing, ranking rules).
+- `content-prefix.js`: about 20 lines that connect the script to the browser's storage and to `background.js`.
+
+## Permissions (manifest.json)
+| Permission | Why |
+|---|---|
+| `https://*.opendkp.com/*` | show the panel on OpenDKP pages |
+| `https://raidloot.com/*`, `https://www.raidloot.com/*` | look items up |
+| `storage` | remember your settings |
+
+## Ways to use it (pick the one you trust most)
+
+1. **Userscript (no add-on at all).** Install Tampermonkey or Violentmonkey, then add
+   `opendkp-raidloot-rank.user.js`. You can read and edit the script in the manager.
+2. **Load it from source in Firefox (no building, no signing).**
+   `about:debugging#/runtime/this-firefox` → *Load Temporary Add-on…* → choose `src/manifest.json`.
+   It's removed when Firefox restarts.
+3. **Build and sign your own copy (permanent, fully yours).**
+   ```sh
+   ADDON_ID=loot-check@your-name ./build.sh      # your own ID, so your Mozilla account can sign it
+   npx web-ext sign --source-dir src --channel unlisted \
+       --api-key USER:xxxx --api-secret yyyy     # keys: https://addons.mozilla.org/developers/addon/api/key/
+   ```
+   Mozilla signs it automatically (free; it isn't published on the add-on store). Open the signed
+   `.xpi` in Firefox to install it.
+4. **Use a release someone else built, and check it first:**
+   ```sh
+   ./verify.sh path/to/OpenDKP-Loot-Check.xpi
+   ```
+   This rebuilds from this source and compares every file. A Mozilla signature (`META-INF/`)
+   is ignored; any other difference is listed. The build is reproducible, so the SHA-256 printed by
+   `./build.sh` also matches the unsigned release file exactly.
+
+Requirements to build: `sh`, `sed`, `zip`, `unzip` (on Windows, use Git Bash or WSL).
+
+## Making changes
+Edit `opendkp-raidloot-rank.user.js` (it's both the userscript and the add-on's code), bump its
+`@version`, run `./build.sh`. Settings are in the panel's ⚙ menu.
+
+## Being polite to RaidLoot
+Lookups happen only for items open in an auction or that you click, at most two at a time,
+and are cached for the page session. Remnants and Dream Fragments are handled locally with
+no requests.
+
+## Files
+```
+opendkp-raidloot-rank.user.js   the code (also usable as a userscript)
+content-prefix.js               browser shims for the add-on
+background.js → src/            the only network code
+manifest.template.json          add-on manifest (build stamps version + ID)
+build.sh / verify.sh            reproducible build / check a given .xpi
+src/                            built add-on (load this folder directly in Firefox)
+```

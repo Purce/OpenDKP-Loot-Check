@@ -1,0 +1,45 @@
+{
+  "manifest_version": 3,
+  "name": "OpenDKP Loot Check",
+  "version": "1.2.0",
+  "description": "From an OpenDKP auction, shows the item's RaidLoot stats and where it ranks for your classes, slot and expansion.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "opendkp-loot-check@purce",
+      "strict_min_version": "128.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  },
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://raidloot.com/*",
+    "https://www.raidloot.com/*",
+    "https://*.opendkp.com/*"
+  ],
+  "background": {
+    "scripts": [
+      "background.js"
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.opendkp.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "icons": {
+    "48": "icons/icon48.png",
+    "96": "icons/icon96.png"
+  }
+}
