@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OpenDKP → RaidLoot item rank
 // @namespace    purce.eq
-// @version      1.7.4
+// @version      1.7.5
 // @description  From an OpenDKP auction (or any item name), show the item's RaidLoot stats and where it ranks for your classes, slot and expansion.
 // @match        https://*.opendkp.com/*
 // @grant        GM_xmlhttpRequest
@@ -667,7 +667,7 @@
     if (!k) return null;
     if (k.type === 'dream') {
       return k.level
-        ? { state: 'ignored', icon: 'spell', num: String(k.level), label: `L${k.level} Rk${k.rank}`, cls: `Level ${k.level} Rank ${k.rank === 3 ? 'III' : 'II'} spell hand-in` }
+        ? { state: 'ignored', icon: 'spell', num: `L${k.level}`, label: `L${k.level} Rk${k.rank}`, cls: `Level ${k.level} Rank ${k.rank === 3 ? 'III' : 'II'} spell hand-in` }
         : { state: 'ignored', icon: 'spell', label: 'spell', cls: 'Spell hand-in' };
     }
     return remnantSummary(name, k);

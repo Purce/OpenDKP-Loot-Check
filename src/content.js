@@ -671,7 +671,7 @@
     if (!k) return null;
     if (k.type === 'dream') {
       return k.level
-        ? { state: 'ignored', icon: 'spell', num: String(k.level), label: `L${k.level} Rk${k.rank}`, cls: `Level ${k.level} Rank ${k.rank === 3 ? 'III' : 'II'} spell hand-in` }
+        ? { state: 'ignored', icon: 'spell', num: `L${k.level}`, label: `L${k.level} Rk${k.rank}`, cls: `Level ${k.level} Rank ${k.rank === 3 ? 'III' : 'II'} spell hand-in` }
         : { state: 'ignored', icon: 'spell', label: 'spell', cls: 'Spell hand-in' };
     }
     return remnantSummary(name, k);
