@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OpenDKP → RaidLoot item rank
 // @namespace    purce.eq
-// @version      1.5.0
+// @version      1.6.0
 // @description  From an OpenDKP auction (or any item name), show the item's RaidLoot stats and where it ranks for your classes, slot and expansion.
 // @match        https://*.opendkp.com/*
 // @grant        GM_xmlhttpRequest
@@ -39,7 +39,8 @@
     activeChar: '',            // character you're bidding as (follows OpenDKP's Character dropdown)
     charClass: {},             // remembered: character name -> RaidLoot class
     orders: { ShadowKnight: '1HAgi=4AC=40HP' }, // remembered: class -> RaidLoot sort for gear
-    weaponOrders: {},          // remembered: class -> RaidLoot sort for weapons (default WeaponRatio)
+    weaponOrders: {},
+    badgeStyle: 'icon',        // 'icon' = the item's own icon from RaidLoot, 'slot' = slot-shaped badge          // remembered: class -> RaidLoot sort for weapons (default WeaponRatio)
     defaultClass: 'ShadowKnight',
   };
 
@@ -307,6 +308,11 @@
     .odr-who select.odr-attn{border-color:#f0c36b!important;box-shadow:0 0 0 1px #f0c36b}
     .odr-btn.odr-badgebtn{padding:0;margin-left:6px;vertical-align:middle;opacity:1;line-height:0;background:none;border-radius:4px}
     .odr-btn.odr-badgebtn:hover{filter:brightness(1.25)}
+    .odr-ib{display:inline-block;position:relative;box-sizing:border-box;border:2px solid #6b7785;border-radius:5px;background:#0b0e12 center/cover no-repeat;vertical-align:middle;line-height:normal}
+    .odr-ib-good{border-color:#2f9e52;box-shadow:0 0 0 1px #2f9e5288}.odr-ib-ok{border-color:#c9a227}.odr-ib-meh{border-color:#6b7785}
+    .odr-ib-no{border-color:#b04040;filter:grayscale(1) brightness(.7)}.odr-ib-pending,.odr-ib-unknown{border-color:#3a4452}
+    .odr-ib b{position:absolute;right:-3px;bottom:-4px;font:800 12px/1 system-ui,sans-serif;color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 0 3px #000,1px 1px 0 #000}
+    .odr-ib-no b{color:#ff8a80;filter:none}
     .odr-mini{display:inline-block;vertical-align:-2px;margin-right:4px;line-height:0}
 
     .odr-btn{display:inline-block;margin-left:4px;cursor:pointer;font-size:12px;opacity:.75;user-select:none}
@@ -453,6 +459,7 @@
       <div class="row">Compare against <select data-k="era">${opt(ERAS, S.era)}</select> and older ·
         Prestige <select data-k="prestige">${opt(['Include', 'Exclude'], S.prestige)}</select></div>
       <div class="row"><label><input type="checkbox" data-k="matchWeaponType" ${S.matchWeaponType ? 'checked' : ''}> Compare weapons/shields only against the same type</label></div>
+      <div class="row">Auction badges <select data-k="badgeStyle">${['icon', 'slot'].map((v) => `<option value="${v}" ${S.badgeStyle === v ? 'selected' : ''}>${v === 'icon' ? 'Item icon' : 'Slot shape'}</option>`).join('')}</select></div>
       <div class="row"><label><input type="checkbox" data-k="autoAuctions" ${S.autoAuctions ? 'checked' : ''}> Check new auctions automatically</label></div>
       <div class="row"><label><input type="checkbox" data-k="hideUnusable" ${S.hideUnusable ? 'checked' : ''}> Hide auctions my class can't use, and Dream Fragments</label></div>
       <div class="odr-muted">Class and sort are set at the top of the panel, per character. They follow OpenDKP's Character
@@ -463,7 +470,7 @@
     const t = e.target;
     if (t.dataset.k) S[t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value;
     saveSettings();
-    if (t.dataset.k === 'hideUnusable') { renderAuctions(); return; }
+    if (t.dataset.k === 'hideUnusable' || t.dataset.k === 'badgeStyle') { renderAuctions(); return; }
     resetChecks();
     if (lastName) lookup(lastName);
   });
@@ -577,6 +584,15 @@
     if (sl === 'range') return 'wand';
     if (sl === 'powersource') return 'power';
     return SLOT_ICONS[sl] ? sl : 'other';
+  }
+  // Item-icon badge: the item's own picture, coloured border by verdict, rank in the corner like a stack count.
+  function badgeHtml(s, size) {
+    const text = s.state === 'pending' ? '…' : (s.num || '');
+    if (S.badgeStyle !== 'slot' && s.img) {
+      return `<span class="odr-ib odr-ib-${s.state}" style="width:${size}px;height:${size}px;background-image:url('${esc(s.img)}')">` +
+        (text ? `<b>${esc(text)}</b>` : '') + `</span>`;
+    }
+    return badgeSvg(s.icon || 'other', s.state, text, size);
   }
   function badgeSvg(icon, state, text, size) {
     const ic = SLOT_ICONS[icon] || SLOT_ICONS.other;
@@ -693,11 +709,13 @@
     const info0 = ev.items[0].item.info || {};
     const tier = info0.tier;
     const icon = iconKey(info0.slot, info0.type);
+    const img0 = ev.items[0].item.icon || '';
+    const img = img0 ? (img0.startsWith('//') ? 'https:' + img0 : img0) : '';
     const t = tier ? ' · ' + tier.short : '';
     const tip = (x) => [x, tier && tier.label].filter(Boolean).join(' — ');
-    if (!anyUsable) return anyError ? { state: 'unknown', icon, label: '?' } : { state: 'no', icon, num: '✗', label: '✗', cls: tip(activeClass() + " can't use") };
-    if (!best) return { state: 'meh', icon, num: '—', label: '—' + t, cls: tip('Not in the ranked list') };
-    return { state: best.idx < 3 ? 'good' : best.idx < 10 ? 'ok' : 'meh', icon, num: String(best.idx + 1), label: '#' + (best.idx + 1) + t, cls: tip(best.cls + ' rank #' + (best.idx + 1)) };
+    if (!anyUsable) return anyError ? { state: 'unknown', icon, img, label: '?' } : { state: 'no', icon, img, num: '✗', label: '✗', cls: tip(activeClass() + " can't use") };
+    if (!best) return { state: 'meh', icon, img, num: '—', label: '—' + t, cls: tip('Not in the ranked list') };
+    return { state: best.idx < 3 ? 'good' : best.idx < 10 ? 'ok' : 'meh', icon, img, num: String(best.idx + 1), label: '#' + (best.idx + 1) + t, cls: tip(best.cls + ' rank #' + (best.idx + 1)) };
   }
 
   // Background checks, two at a time, so a loot dump doesn't hammer RaidLoot.
@@ -797,7 +815,9 @@
       const s = summaryOf(n) || { state: 'idle', label: '' };
       if (S.hideUnusable && (s.state === 'no' || s.state === 'ignored')) { hidden++; return ''; }
       const sel = norm(n) === norm(lastName) ? ' odr-sel' : '';
-      const mini = s.icon ? `<span class="odr-mini">${badgeSvg(s.icon, s.state, '', 14)}</span>` : '';
+      const mini = (s.img && S.badgeStyle !== 'slot')
+        ? `<span class="odr-mini"><span class="odr-ib odr-ib-${s.state}" style="width:16px;height:16px;border-width:1px;background-image:url('${esc(s.img)}')"></span></span>`
+        : (s.icon ? `<span class="odr-mini">${badgeSvg(s.icon, s.state, '', 14)}</span>` : '');
       return `<span class="odr-chip odr-c-${s.state}${sel}" data-name="${esc(n)}" title="${esc(s.cls || '')}">${mini}${esc(n)}${s.label ? ` <b>${esc(s.label)}</b>` : ''}</span>`;
     }).join('');
     const out = sorted.length
@@ -812,10 +832,10 @@
       const b = tab.querySelector(':scope > .odr-btn');
       if (!b) return;
       const s = summaryOf(name);
-      const key = s ? `${s.icon || 'other'}|${s.state}|${s.num || ''}` : 'none';
+      const key = s ? `${S.badgeStyle}|${s.img || ''}|${s.icon || 'other'}|${s.state}|${s.num || ''}` : 'none';
       if (b.dataset.key !== key) {
         b.dataset.key = key;
-        if (s) b.innerHTML = badgeSvg(s.icon || 'other', s.state, s.state === 'pending' ? '…' : (s.num || ''), 28);
+        if (s) b.innerHTML = badgeHtml(s, 28);
         else b.textContent = '🔍';
       }
       const cls = 'odr-btn odr-badgebtn' + (s ? ' odr-c-' + s.state : '') + (docked && norm(name) === norm(lastName) ? ' odr-selbadge' : '');
