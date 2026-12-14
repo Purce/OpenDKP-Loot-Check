@@ -41,5 +41,12 @@
   "icons": {
     "48": "icons/icon48.png",
     "96": "icons/icon96.png"
+  },
+  "action": {
+    "default_title": "Turn OpenDKP Loot Check on / off",
+    "default_icon": {
+      "48": "icons/icon48.png",
+      "96": "icons/icon96.png"
+    }
   }
 }

@@ -34,6 +34,11 @@ no tracking. You can read all of it before you install it.
 - `opendkp-raidloot-rank.user.js`: everything else (the panel, parsing, ranking rules).
 - `content-prefix.js`: about 20 lines that connect the script to the browser's storage and to `background.js`.
 
+## Turning it off
+Click **⏻** in the panel header (or the add-on's toolbar button, or Tampermonkey's menu → *Loot check: turn on / off*).
+All badges disappear, lookups stop and OpenDKP looks exactly as normal; a small faded **⚖ off** tab at the top right
+turns it back on. The setting is remembered.
+
 ## Permissions (manifest.json)
 | Permission | Why |
 |---|---|

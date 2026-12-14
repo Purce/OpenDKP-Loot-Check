@@ -13,3 +13,8 @@ browser.runtime.onMessage.addListener((msg) => {
     .catch((e) => ({ error: String(e) }))
     .finally(() => clearTimeout(timer));
 });
+
+// Toolbar button: turn Loot check on/off on the OpenDKP tab you're looking at.
+browser.action.onClicked.addListener((tab) => {
+  if (tab && tab.id != null) browser.tabs.sendMessage(tab.id, { type: 'toggle' }).catch(() => {});
+});

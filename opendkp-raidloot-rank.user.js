@@ -1,13 +1,14 @@
 // ==UserScript==
 // @name         OpenDKP → RaidLoot item rank
 // @namespace    purce.eq
-// @version      1.8.0
+// @version      1.9.0
 // @description  From an OpenDKP auction (or any item name), show the item's RaidLoot stats and where it ranks for your classes, slot and expansion.
 // @match        https://*.opendkp.com/*
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_addStyle
+// @grant        GM_registerMenuCommand
 // @connect      raidloot.com
 // @connect      www.raidloot.com
 // @run-at       document-idle
@@ -40,6 +41,7 @@
     charClass: {},             // remembered: character name -> RaidLoot class
     orders: { ShadowKnight: '1HAgi=4AC=40HP' }, // remembered: class -> RaidLoot sort for gear
     weaponOrders: {},
+    enabled: true,             // master switch: off = no badges, no lookups, OpenDKP as normal
     badgeStyle: 'icon',        // 'icon' = the item's own icon from RaidLoot, 'slot' = slot-shaped badge          // remembered: class -> RaidLoot sort for weapons (default WeaponRatio)
     defaultClass: 'ShadowKnight',
   };
@@ -251,8 +253,10 @@
 
   // ---------------------------------------------------------------- UI
   GM_addStyle(`
-    #odr-toggle{position:fixed;right:0;top:35%;z-index:2147483000;writing-mode:vertical-rl;background:#2d6cdf;color:#fff;border:0;border-radius:8px 0 0 8px;padding:12px 6px;font:600 13px system-ui,sans-serif;cursor:pointer;box-shadow:-2px 2px 8px #0008}
+    #odr-toggle{position:fixed;right:0;top:0;width:30px;box-sizing:border-box;z-index:2147483000;writing-mode:vertical-rl;background:#2d6cdf;color:#fff;border:0;border-radius:0 0 0 8px;padding:12px 6px;font:600 13px system-ui,sans-serif;cursor:pointer;box-shadow:-2px 2px 8px #0008;max-height:100vh;overflow:hidden;white-space:nowrap}
     #odr-toggle.docked{display:none}
+    #odr-toggle.off{writing-mode:horizontal-tb;width:auto;padding:2px 7px;font-size:11px;background:#3a4452;opacity:.55;border-radius:0 0 0 6px;box-shadow:none}
+    #odr-toggle.off:hover{opacity:1}
     #odr-panel{position:fixed;right:0;top:0;bottom:0;width:440px;z-index:2147483000;background:#1b2129;color:#e3e7ec;border-left:1px solid #3a4452;box-shadow:-4px 0 14px #0007;font:13px/1.4 system-ui,sans-serif;display:none;flex-direction:column}
     #odr-panel.open{display:flex}
     .odr-grip{position:absolute;left:-4px;top:0;bottom:0;width:8px;cursor:ew-resize;z-index:1}
@@ -331,6 +335,7 @@
     <div class="odr-grip" title="Drag to resize"></div>
     <div class="odr-head"><b>Loot check · RaidLoot</b>
       <button class="odr-iconbtn" data-act="settings" title="Settings">⚙</button>
+      <button class="odr-iconbtn" data-act="off" title="Turn Loot check off: hide badges and stop lookups (OpenDKP as normal)">⏻</button>
       <button class="odr-iconbtn" data-act="close" title="Collapse (Alt+L toggles)">⟩</button></div>
     <div class="odr-set"></div>
     <div class="odr-who"></div>
@@ -410,14 +415,17 @@
       el.style.width = 'auto';
     }
   }
+  const STRIP = 30;   // collapsed: a slim strip on the right holds the tab, so it never covers the page
+  const reservedWidth = () => (!S.enabled ? 0 : docked ? panelWidth() : STRIP);
   function applyDock() {
-    const w = panelWidth();
-    panel.style.width = w + 'px';
+    const w = reservedWidth();
+    panel.style.width = panelWidth() + 'px';
     restoreShifted();
-    document.documentElement.style.marginRight = docked ? w + 'px' : '';
-    panel.classList.toggle('open', docked);
-    toggle.classList.toggle('docked', docked);
-    if (docked) shiftFixedBars(w);
+    document.documentElement.style.marginRight = w ? w + 'px' : '';
+    panel.classList.toggle('open', S.enabled && docked);
+    toggle.classList.toggle('docked', S.enabled && docked);
+    toggle.classList.toggle('off', !S.enabled);
+    if (w) shiftFixedBars(w);
     if (typeof renderAuctions === 'function' && auctionTabs) renderAuctions();
   }
   function setDocked(on) {
@@ -428,11 +436,32 @@
     applyDock();
   }
   const openPanel = () => setDocked(true);
-  toggle.addEventListener('click', () => setDocked(!docked));
+  toggle.addEventListener('click', () => (S.enabled ? setDocked(!docked) : setEnabled(true)));
   let resizeTimer = null;
-  window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => docked && applyDock(), 200); });
-  // New fixed bars can appear after navigation: re-check now and then while docked (cheap; only adds).
-  setInterval(() => { if (docked) shiftFixedBars(panelWidth()); }, 3000);
+  window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => S.enabled && applyDock(), 200); });
+  // New fixed bars can appear after navigation: re-check now and then (cheap; only adds).
+  setInterval(() => { const w = reservedWidth(); if (w) shiftFixedBars(w); }, 3000);
+
+  // ---- Master on/off. Off removes every badge, stops all lookups and gives the page back to OpenDKP.
+  function setEnabled(on) {
+    S.enabled = on;
+    saveSettings();
+    if (!on) {
+      bgQueue.length = 0;
+      document.querySelectorAll('.odr-btn').forEach((b) => { if (!panel.contains(b)) b.remove(); });
+      document.querySelectorAll('.odr-tabhost').forEach((t) => t.classList.remove('odr-tabhost'));
+      docked = false;
+      toggle.textContent = '⚖ off';
+      toggle.title = 'Loot check is off. Click to turn it back on.';
+    } else {
+      docked = !!S.panelOpen;
+    }
+    applyDock();
+    if (on) scan();
+  }
+  if (typeof GM_registerMenuCommand === 'function') {
+    GM_registerMenuCommand('Loot check: turn on / off', () => setEnabled(!S.enabled));
+  }
 
   // Drag the left edge to resize; the width is remembered.
   const grip = panel.querySelector('.odr-grip');
@@ -484,13 +513,14 @@
     if (t.dataset.name) { lookup(t.dataset.name); return; }
     const act = t.dataset.act;
     if (act === 'close') setDocked(false);
+    else if (act === 'off') setEnabled(false);
     else if (act === 'settings') { renderSettings(); setBox.classList.toggle('open'); }
     else if (act === 'go') lookup(input.value);
   });
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') lookup(input.value); });
 
   document.addEventListener('keydown', (e) => {
-    if (e.altKey && (e.key === 'l' || e.key === 'L')) {
+    if (S.enabled && e.altKey && (e.key === 'l' || e.key === 'L')) {
       const sel = String(window.getSelection() || '').trim();
       if (sel) { e.preventDefault(); lookup(sel); } else if (docked) setDocked(false); else { openPanel(); input.focus(); }
     }
@@ -906,7 +936,7 @@
     const usable = relevant.map(summaryOf).filter((s) => s && !['pending', 'no', 'unknown', 'ignored'].includes(s.state)).length;
     const who = (S.activeChar ? S.activeChar + ' ' : '') + '(' + CLASSES[activeClass()] + ')';
     const t = `⚖ ${who}` + (relevant.length ? ` · ${usable}/${relevant.length} usable` : '');
-    if (toggle.textContent !== t) toggle.textContent = t;
+    if (S.enabled && toggle.textContent !== t) toggle.textContent = t;
   }
 
   // The character picked in OpenDKP's "Character Select" dropdown (a PrimeNG dropdown whose label is the name).
@@ -940,6 +970,8 @@
   }
 
   function scan() {
+    if (!S.enabled) { toggle.textContent = '⚖ off'; toggle.title = 'Loot check is off. Click to turn it back on.'; return; }
+    toggle.title = 'Show / hide the Loot check panel (Alt+L)';
     followCharacterDropdown();
     learnClass();
     renderWho();
@@ -986,7 +1018,8 @@
     clearTimeout(timer);
     timer = setTimeout(scan, 400);
   }).observe(document.body, { childList: true, subtree: true, characterData: true });
-  setInterval(learnClass, 1500);   // form values load without DOM changes
-  if (S.panelOpen) setDocked(true);
+  setInterval(() => { if (S.enabled) learnClass(); }, 1500);   // form values load without DOM changes
+  docked = !!(S.enabled && S.panelOpen);
+  applyDock();
   scan();
 })();
