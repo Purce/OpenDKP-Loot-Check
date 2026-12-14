@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OpenDKP → RaidLoot item rank
 // @namespace    purce.eq
-// @version      1.6.0
+// @version      1.6.1
 // @description  From an OpenDKP auction (or any item name), show the item's RaidLoot stats and where it ranks for your classes, slot and expansion.
 // @match        https://*.opendkp.com/*
 // @grant        GM_xmlhttpRequest
@@ -312,7 +312,8 @@
     .odr-ib-good{border-color:#2f9e52;box-shadow:0 0 0 1px #2f9e5288}.odr-ib-ok{border-color:#c9a227}.odr-ib-meh{border-color:#6b7785}
     .odr-ib-no{border-color:#d04848}.odr-ib-no::after{content:'';position:absolute;inset:0;border-radius:3px;background:#0b0e12aa}.odr-ib-pending,.odr-ib-unknown{border-color:#3a4452}
     .odr-ib b{z-index:1;position:absolute;right:-3px;bottom:-4px;font:800 12px/1 system-ui,sans-serif;color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 0 3px #000,1px 1px 0 #000}
-    .odr-ib-no b{color:#ff8a80;filter:none}
+    .odr-ib-no b,.odr-ib b.odr-x{color:#ff8a80}
+    .odr-ib.odr-ib-shape{border:0;background:none;border-radius:0}
     .odr-mini{display:inline-block;vertical-align:-2px;margin-right:4px;line-height:0}
 
     .odr-btn{display:inline-block;margin-left:4px;cursor:pointer;font-size:12px;opacity:.75;user-select:none}
@@ -592,7 +593,9 @@
       return `<span class="odr-ib odr-ib-${s.state}" style="width:${size}px;height:${size}px;background-image:url('${esc(s.img)}')">` +
         (text ? `<b>${esc(text)}</b>` : '') + `</span>`;
     }
-    return badgeSvg(s.icon || 'other', s.state, text, size);
+    // Slot shape, with the number in the same bottom-right corner as the item-icon badges.
+    return `<span class="odr-ib odr-ib-shape" style="width:${size}px;height:${size}px">${badgeSvg(s.icon || 'other', s.state, '', size)}` +
+      (text ? `<b class="${s.state === 'no' ? 'odr-x' : ''}">${esc(text)}</b>` : '') + `</span>`;
   }
   function badgeSvg(icon, state, text, size) {
     const ic = SLOT_ICONS[icon] || SLOT_ICONS.other;
