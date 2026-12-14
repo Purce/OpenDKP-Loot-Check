@@ -543,8 +543,8 @@
   const SLOT_ICONS = {
     head:   { d: 'M3 15a9 9 0 0 1 18 0v3h-3v4H6v-4H3z', ty: 14 },
     face:   { d: 'M12 2c5 0 8 4 8 9s-4 11-8 11-8-6-8-11 3-9 8-9z', ty: 12 },
-    ear:    { d: 'M12 1a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM12 8c4 5 6 8 6 10a6 6 0 0 1-12 0c0-2 2-5 6-10z', ty: 17 },
-    neck:   { d: 'M3 1h3c0 5 3 8 6 8s6-3 6-8h3c0 6-3 10-7 11l6 5-8 6-8-6 6-5C6 11 3 7 3 1z', ty: 17 },
+    ear:    { d: 'M12 0a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM12 7c5 5 8 9 8 11.5a8 8 0 0 1-16 0C4 16 7 12 12 7z', ty: 17 },
+    neck:   { d: 'M2 0h4c0 5 3 7 6 7s6-2 6-7h4c0 6-3 10-7 11l6 6-9 7-9-7 6-6C5 10 2 6 2 0z', ty: 18 },
     shoulders: { d: 'M1 13C1 7 6 4 12 4s11 3 11 9v5h-6v-4H7v4H1z', ty: 11 },
     arms:   { d: 'M4 2h16l-3 20H7z', ty: 12 },
     back:   { d: 'M8 1h8l2 3c3 6 4 12 5 18H1C2 16 3 10 6 4z', ty: 14 },
@@ -555,10 +555,10 @@
     legs:   { d: 'M4 1h16l1 22h-7l-2-13-2 13H3z', ty: 8 },
     feet:   { d: 'M4 1h9v10l7 3c2 1 3 3 3 5v4H4z', ty: 16 },
     waist:  { d: 'M1 8h22v8H1zM8 5h8v14H8z', ty: 12 },
-    sword:  { d: 'M10 0h4l1 14h4v3h-5v4h1.5v3h-5v-3H11v-4H5v-3h4z', ty: 9 },
+    sword:  { d: 'M9 0h6l1 13h5v4h-6v3h2v4H7v-4h2v-3H3v-4h5z', ty: 8 },
     shield: { d: 'M12 1l10 4v6c0 6-4 10-10 12C6 21 2 17 2 11V5z', ty: 11 },
-    bow:    { d: 'M3 1h2v22H3zM4 1c11 2 17 10 17 22h-3C18 12 13 5 4 4z', ty: 13 },
-    wand:   { d: 'M10.5 9h3v15h-3zM12 0a6 6 0 1 1 0 12 6 6 0 0 1 0-12z', ty: 6 },
+    bow:    { d: 'M2 1h3v22H2zM4 0c12 2 19 10 19 24h-5C18 12 13 6 4 5z', ty: 13 },
+    wand:   { d: 'M9.5 10h5v14h-5zM12 0a7 7 0 1 1 0 14 7 7 0 0 1 0-14z', ty: 7 },
     charm:  { d: 'M6 3h12l5 6-11 14L1 9z', ty: 10 },
     power:  { d: 'M15 0L3 14h8l-3 10 13-15h-8z', ty: 12 },
     ammo:   { d: 'M1 23l2-6 12-12-2-2h9v9l-2-2L8 22z', ty: 12 },
@@ -584,6 +584,7 @@
     const t = String(text == null ? '' : text);
     const fs = t.length >= 3 ? 8 : t.length === 2 ? 10.5 : 12.5;
     return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" style="display:block">` +
+      `<rect x="0.5" y="0.5" width="23" height="23" rx="5" fill="${fill}" fill-opacity="0.3"/>` +   // tinted tile: colour reads even on thin shapes
       `<path d="${ic.d}" fill="${fill}" stroke="#0b0e12" stroke-width="1" stroke-linejoin="round"/>` +
       (t ? `<text x="12" y="${ic.ty}" text-anchor="middle" dominant-baseline="central" font-family="system-ui,sans-serif" font-size="${fs}" font-weight="800" fill="#fff" stroke="#0b0e12" stroke-width="2.6" paint-order="stroke">${esc(t)}</text>` : '') +
       `</svg>`;
@@ -814,7 +815,7 @@
       const key = s ? `${s.icon || 'other'}|${s.state}|${s.num || ''}` : 'none';
       if (b.dataset.key !== key) {
         b.dataset.key = key;
-        if (s) b.innerHTML = badgeSvg(s.icon || 'other', s.state, s.state === 'pending' ? '…' : (s.num || ''), 26);
+        if (s) b.innerHTML = badgeSvg(s.icon || 'other', s.state, s.state === 'pending' ? '…' : (s.num || ''), 28);
         else b.textContent = '🔍';
       }
       const cls = 'odr-btn odr-badgebtn' + (s ? ' odr-c-' + s.state : '') + (docked && norm(name) === norm(lastName) ? ' odr-selbadge' : '');
