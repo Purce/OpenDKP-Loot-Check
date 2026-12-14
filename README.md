@@ -38,12 +38,17 @@ no tracking. You can read all of it before you install it.
 
 ## Ways to use it (pick the one you trust most)
 
-1. **Userscript (no add-on at all).** Install Tampermonkey or Violentmonkey, then add
+1. **Signed add-on from Releases (easiest).** Download `OpenDKP-Loot-Check-signed.xpi` from the
+   [Releases page](../../releases) and open it in Firefox. GitHub builds it from this source, and
+   Mozilla signs it (unlisted: it isn't on the add-on store). You can check it against the source
+   with `./verify.sh` (see 5).
+2. **Userscript (no add-on at all).** Install Tampermonkey or Violentmonkey, then add
    `opendkp-raidloot-rank.user.js`. You can read and edit the script in the manager.
-2. **Load it from source in Firefox (no building, no signing).**
+3. **Load it from source in Firefox (no building, no signing).**
    `about:debugging#/runtime/this-firefox` → *Load Temporary Add-on…* → choose `src/manifest.json`.
-   It's removed when Firefox restarts.
-3. **Build and sign your own copy (permanent, fully yours).**
+   It's removed when Firefox restarts. (Normal Firefox refuses to *install* an unsigned `.xpi`. This is
+   the way to run one.)
+4. **Build and sign your own copy (permanent, fully yours).**
    ```sh
    ADDON_ID=loot-check@your-name ./build.sh      # your own ID, so your Mozilla account can sign it
    npx web-ext sign --source-dir src --channel unlisted \
@@ -51,13 +56,19 @@ no tracking. You can read all of it before you install it.
    ```
    Mozilla signs it automatically (free; it isn't published on the add-on store). Open the signed
    `.xpi` in Firefox to install it.
-4. **Use a release someone else built, and check it first:**
+5. **Check any release file against this source:**
    ```sh
-   ./verify.sh path/to/OpenDKP-Loot-Check.xpi
+   ./verify.sh path/to/OpenDKP-Loot-Check-signed.xpi
    ```
-   This rebuilds from this source and compares every file. A Mozilla signature (`META-INF/`)
+   This rebuilds from this source and compares every file. Mozilla's signature (`META-INF/`)
    is ignored; any other difference is listed. The build is reproducible, so the SHA-256 printed by
    `./build.sh` also matches the unsigned release file exactly.
+
+## Publishing a release (maintainer)
+One-time: create API keys at https://addons.mozilla.org/developers/addon/api/key/ and add them as
+repository secrets `AMO_JWT_ISSUER` and `AMO_JWT_SECRET`.
+Then bump `@version` in the `.user.js`, commit, and push a tag such as `v1.2.1`. The release workflow
+builds, signs and publishes. Mozilla only signs each version number once.
 
 Requirements to build: `sh`, `sed`, `zip`, `unzip` (on Windows, use Git Bash or WSL).
 

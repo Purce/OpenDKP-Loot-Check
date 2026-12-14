@@ -1,5 +1,10 @@
-# Builds the .xpi on GitHub's servers from the tagged source and attaches it to the release,
-# with its SHA-256, so anyone can see exactly what went into it.
+# Builds the .xpi on GitHub's servers from the tagged source, gets it signed by Mozilla
+# (unlisted: not published on addons.mozilla.org) and attaches everything to the release,
+# with SHA-256 checksums, so anyone can see exactly what went into it.
+#
+# Signing needs two repository secrets (Settings -> Secrets and variables -> Actions):
+#   AMO_JWT_ISSUER  and  AMO_JWT_SECRET   from https://addons.mozilla.org/developers/addon/api/key/
+# Without them the release still builds, just without the signed file.
 name: release
 on:
   push:
@@ -9,14 +14,31 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+      AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get install -y zip
-      - run: ./build.sh
-      - run: sha256sum OpenDKP-Loot-Check.xpi > SHA256SUMS.txt
+      - run: sudo apt-get install -y zip unzip
+      - name: Build (reproducible)
+        run: ./build.sh
+      - name: Sign with Mozilla (unlisted)
+        if: env.AMO_JWT_ISSUER != ''
+        run: |
+          npx --yes web-ext@8 sign --source-dir src --channel unlisted \
+            --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET" \
+            --artifacts-dir signed --approval-timeout 900000
+          mv signed/*.xpi OpenDKP-Loot-Check-signed.xpi
+          ./verify.sh OpenDKP-Loot-Check-signed.xpi
+      - run: sha256sum OpenDKP-Loot-Check*.xpi opendkp-raidloot-rank.user.js > SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
         with:
+          body: |
+            **Firefox:** download `OpenDKP-Loot-Check-signed.xpi` and open it in Firefox (or drag it onto a Firefox window).
+            **Userscript (Tampermonkey/Violentmonkey):** `opendkp-raidloot-rank.user.js`.
+            The signed file is the unsigned build plus Mozilla's signature. Check it against this source with `./verify.sh OpenDKP-Loot-Check-signed.xpi`.
           files: |
+            OpenDKP-Loot-Check-signed.xpi
             OpenDKP-Loot-Check.xpi
             opendkp-raidloot-rank.user.js
             SHA256SUMS.txt
