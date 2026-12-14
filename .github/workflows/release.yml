@@ -1,0 +1,22 @@
+# Builds the .xpi on GitHub's servers from the tagged source and attaches it to the release,
+# with its SHA-256, so anyone can see exactly what went into it.
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get install -y zip
+      - run: ./build.sh
+      - run: sha256sum OpenDKP-Loot-Check.xpi > SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            OpenDKP-Loot-Check.xpi
+            opendkp-raidloot-rank.user.js
+            SHA256SUMS.txt
