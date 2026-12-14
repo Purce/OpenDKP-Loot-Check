@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OpenDKP → RaidLoot item rank
 // @namespace    purce.eq
-// @version      1.6.1
+// @version      1.6.2
 // @description  From an OpenDKP auction (or any item name), show the item's RaidLoot stats and where it ranks for your classes, slot and expansion.
 // @match        https://*.opendkp.com/*
 // @grant        GM_xmlhttpRequest
@@ -312,8 +312,8 @@
     .odr-ib-good{border-color:#2f9e52;box-shadow:0 0 0 1px #2f9e5288}.odr-ib-ok{border-color:#c9a227}.odr-ib-meh{border-color:#6b7785}
     .odr-ib-no{border-color:#d04848}.odr-ib-no::after{content:'';position:absolute;inset:0;border-radius:3px;background:#0b0e12aa}.odr-ib-pending,.odr-ib-unknown{border-color:#3a4452}
     .odr-ib b{z-index:1;position:absolute;right:-3px;bottom:-4px;font:800 12px/1 system-ui,sans-serif;color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 0 3px #000,1px 1px 0 #000}
-    .odr-ib-no b,.odr-ib b.odr-x{color:#ff8a80}
-    .odr-ib.odr-ib-shape{border:0;background:none;border-radius:0}
+    .odr-ib-no b{color:#ff8a80}
+    .odr-ib-ignored{border-color:#56606c}
     .odr-mini{display:inline-block;vertical-align:-2px;margin-right:4px;line-height:0}
 
     .odr-btn{display:inline-block;margin-left:4px;cursor:pointer;font-size:12px;opacity:.75;user-select:none}
@@ -594,8 +594,15 @@
         (text ? `<b>${esc(text)}</b>` : '') + `</span>`;
     }
     // Slot shape, with the number in the same bottom-right corner as the item-icon badges.
-    return `<span class="odr-ib odr-ib-shape" style="width:${size}px;height:${size}px">${badgeSvg(s.icon || 'other', s.state, '', size)}` +
-      (text ? `<b class="${s.state === 'no' ? 'odr-x' : ''}">${esc(text)}</b>` : '') + `</span>`;
+    return `<span class="odr-ib odr-ib-${s.state}" style="width:${size}px;height:${size}px">${shapeSvg(s.icon || 'other')}` +
+      (text ? `<b>${esc(text)}</b>` : '') + `</span>`;
+  }
+  // Our own slot shapes: one colour for all; the verdict is shown by the badge border, like item icons.
+  const SHAPE_FILL = '#b9c3cf';
+  function shapeSvg(icon) {
+    const ic = SLOT_ICONS[icon] || SLOT_ICONS.other;
+    return `<svg viewBox="-2 -2 28 28" width="100%" height="100%" aria-hidden="true" style="display:block">` +
+      `<path d="${ic.d}" fill="${SHAPE_FILL}" stroke="#0b0e12" stroke-width="1" stroke-linejoin="round"/></svg>`;
   }
   function badgeSvg(icon, state, text, size) {
     const ic = SLOT_ICONS[icon] || SLOT_ICONS.other;
@@ -820,7 +827,7 @@
       const sel = norm(n) === norm(lastName) ? ' odr-sel' : '';
       const mini = (s.img && S.badgeStyle !== 'slot')
         ? `<span class="odr-mini"><span class="odr-ib odr-ib-${s.state}" style="width:16px;height:16px;border-width:1px;background-image:url('${esc(s.img)}')"></span></span>`
-        : (s.icon ? `<span class="odr-mini">${badgeSvg(s.icon, s.state, '', 14)}</span>` : '');
+        : (s.icon ? `<span class="odr-mini"><span class="odr-ib odr-ib-${s.state}" style="width:16px;height:16px;border-width:1px">${shapeSvg(s.icon)}</span></span>` : '');
       return `<span class="odr-chip odr-c-${s.state}${sel}" data-name="${esc(n)}" title="${esc(s.cls || '')}">${mini}${esc(n)}${s.label ? ` <b>${esc(s.label)}</b>` : ''}</span>`;
     }).join('');
     const out = sorted.length
