@@ -42,7 +42,8 @@
     hideUnusable: false,       // hide auction chips your class can't use (and Dream Fragments)
     activeChar: '',            // character you're bidding as (follows OpenDKP's Character dropdown)
     charClass: {},             // remembered: character name -> RaidLoot class
-    orders: { ShadowKnight: '1HAgi=4AC=40HP' }, // remembered: class -> RaidLoot sort
+    orders: { ShadowKnight: '1HAgi=4AC=40HP' }, // remembered: class -> RaidLoot sort for gear
+    weaponOrders: {},          // remembered: class -> RaidLoot sort for weapons (default WeaponRatio)
     defaultClass: 'ShadowKnight',
   };
 
@@ -64,7 +65,9 @@
   const TANKS = ['Warrior', 'Paladin', 'ShadowKnight'];
   const activeClass = () => S.charClass[S.activeChar] || S.defaultClass;
   const activeOrder = () => S.orders[activeClass()] || (TANKS.includes(activeClass()) ? '1HAgi=4AC=40HP' : 'HP');
-  const activeProfile = () => ({ cls: activeClass(), order: activeOrder() });
+  const activeWeaponOrder = () => (S.weaponOrders || {})[activeClass()] || 'WeaponRatio';
+  const activeProfile = () => ({ cls: activeClass(), order: activeOrder(), weaponOrder: activeWeaponOrder() });
+  const isWeaponType = (type) => /^Weapon_/.test(type || '');
   // OpenDKP / EQ class names -> RaidLoot class keys
   function toRLClass(name) {
     const k = String(name || '').toLowerCase().replace(/[^a-z]/g, '');
@@ -234,6 +237,8 @@
     if (usable === false) return { ch, usable: false };
     if (!info.slot) return { ch, error: 'No equip slot' };
     const type = S.matchWeaponType && /^(Weapon|Shield)/.test(info.type) ? info.type : '';
+    // Weapons rank by their own sort (ratio by default); everything else by the class's gear sort.
+    ch = Object.assign({}, ch, { order: isWeaponType(info.type) ? (ch.weaponOrder || 'WeaponRatio') : ch.order });
     const path = searchPath({ class: ch.cls, slot: info.slot, type, source: eraSource(), prestige: S.prestige, order: ch.order });
     // RaidLoot pages 50 results at a time (&page=1 is 51-100). Keep paging until the item turns up.
     const first = parseTable(await getDoc(path));
@@ -300,12 +305,14 @@
     #odr-panel input,#odr-panel select{height:auto!important;font:inherit!important;margin:0!important;width:auto}
     #odr-panel .odr-search input{flex:1!important}
     .odr-who{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 10px 0}
+    #odr-panel .odr-who label{display:inline-flex!important;gap:4px;align-items:center;margin:0!important;font-weight:normal!important;color:#9aa6b2;width:auto!important}
     .odr-who select{background:#0f1318;color:#e3e7ec;border:1px solid #3a4452;border-radius:5px;padding:3px}
     #odr-panel .odr-savebtn{background:#8a6d12;color:#fff;border:0;border-radius:5px;padding:3px 8px;cursor:pointer}
     .odr-who select.odr-attn{border-color:#f0c36b!important;box-shadow:0 0 0 1px #f0c36b}
-    .odr-btn.odr-badgebtn{padding:0 6px;border-radius:8px;font:700 11px/1.6 system-ui,sans-serif;background:#33404e;color:#e3e7ec;opacity:1;white-space:nowrap}
-    .odr-btn.odr-badgebtn.odr-c-good{background:#1f7a3a;color:#fff}.odr-btn.odr-badgebtn.odr-c-ok{background:#8a6d12;color:#fff}
-    .odr-btn.odr-badgebtn.odr-c-no{background:#7a2a2a;color:#fff}.odr-btn.odr-badgebtn.odr-c-ignored{background:#3a4452;color:#c9d1d9}
+    .odr-btn.odr-badgebtn{padding:0;margin-left:6px;vertical-align:middle;opacity:1;line-height:0;background:none;border-radius:4px}
+    .odr-btn.odr-badgebtn:hover{filter:brightness(1.25)}
+    .odr-mini{display:inline-block;vertical-align:-2px;margin-right:4px;line-height:0}
+
     .odr-btn{display:inline-block;margin-left:4px;cursor:pointer;font-size:12px;opacity:.75;user-select:none}
     .odr-btn:hover{opacity:1}
   `);
@@ -342,12 +349,13 @@
   function renderWho() {
     const opt = (list, cur) => list.map((v) => `<option ${v === cur ? 'selected' : ''}>${esc(v)}</option>`).join('');
     const chars = knownChars();
-    const cls = activeClass(), order = activeOrder();
+    const cls = activeClass(), order = activeOrder(), wOrder = activeWeaponOrder();
     const unknown = S.activeChar && !S.charClass[S.activeChar];
     const html = `
       ${chars.length ? `<select data-who="char" title="Follows OpenDKP's Character dropdown">${S.activeChar ? '' : '<option value="">(character)</option>'}${opt(chars, S.activeChar)}</select>` : ''}
       <select data-who="cls" title="Class used for ranking${S.activeChar ? ' — remembered for ' + esc(S.activeChar) : ''}" class="${unknown ? 'odr-attn' : ''}">${opt(Object.keys(CLASSES), cls)}</select>
-      <select data-who="order" title="RaidLoot sort, remembered per class">${opt(ORDERS.includes(order) ? ORDERS : [order, ...ORDERS], order)}</select>
+      <label title="Sort for armor and jewelry, remembered per class">Gear <select data-who="order">${opt(ORDERS.includes(order) ? ORDERS : [order, ...ORDERS], order)}</select></label>
+      <label title="Sort for weapons, remembered per class">Weapons <select data-who="worder">${opt(ORDERS.includes(wOrder) ? ORDERS : [wOrder, ...ORDERS], wOrder)}</select></label>
       ${unknown ? `<button data-who="save" class="odr-savebtn" title="Remember this class for ${esc(S.activeChar)}">Save for ${esc(S.activeChar)}</button>` : ''}`;
     if (whoBox.dataset.key !== html) { whoBox.innerHTML = html; whoBox.dataset.key = html; }
   }
@@ -370,6 +378,7 @@
     if (w === 'char') S.activeChar = t.value;
     if (w === 'cls') { if (S.activeChar) S.charClass[S.activeChar] = t.value; else S.defaultClass = t.value; }
     if (w === 'order') S.orders[activeClass()] = t.value;
+    if (w === 'worder') { S.weaponOrders = S.weaponOrders || {}; S.weaponOrders[activeClass()] = t.value; }
     profileChanged();
   });
 
@@ -532,6 +541,59 @@
     </div>`;
   }
 
+  // ---------------------------------------------------------------- slot-shaped rank badges
+  // Simple silhouettes (24x24) for each equipment slot; the rank number is drawn on top.
+  // ty = where the number sits vertically on that shape.
+  const SLOT_ICONS = {
+    head:   { d: 'M3 15a9 9 0 0 1 18 0v3h-3v4H6v-4H3z', ty: 14 },
+    face:   { d: 'M12 2c5 0 8 4 8 9s-4 11-8 11-8-6-8-11 3-9 8-9z', ty: 12 },
+    ear:    { d: 'M12 0a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM12 7c5 5 8 9 8 11.5a8 8 0 0 1-16 0C4 16 7 12 12 7z', ty: 17 },
+    neck:   { d: 'M2 0h4c0 5 3 7 6 7s6-2 6-7h4c0 6-3 10-7 11l6 6-9 7-9-7 6-6C5 10 2 6 2 0z', ty: 18 },
+    shoulders: { d: 'M1 13C1 7 6 4 12 4s11 3 11 9v5h-6v-4H7v4H1z', ty: 11 },
+    arms:   { d: 'M4 2h16l-3 20H7z', ty: 12 },
+    back:   { d: 'M8 1h8l2 3c3 6 4 12 5 18H1C2 16 3 10 6 4z', ty: 14 },
+    wrist:  { d: 'M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z', ty: 12 },
+    hands:  { d: 'M6 23V10C6 5 8 2 12 2s6 3 6 7v4l3-3a1.6 1.6 0 0 1 2.3 2.2L18 18v5z', ty: 13 },
+    fingers:{ d: 'M12 6a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM8 0h8l2 4H6z', ty: 15 },
+    chest:  { d: 'M8 1l4 2 4-2 7 5-3 5-2-1v13H6V10l-2 1-3-5z', ty: 13 },
+    legs:   { d: 'M4 1h16l1 22h-7l-2-13-2 13H3z', ty: 8 },
+    feet:   { d: 'M4 1h9v10l7 3c2 1 3 3 3 5v4H4z', ty: 16 },
+    waist:  { d: 'M1 8h22v8H1zM8 5h8v14H8z', ty: 12 },
+    sword:  { d: 'M9 0h6l1 13h5v4h-6v3h2v4H7v-4h2v-3H3v-4h5z', ty: 8 },
+    shield: { d: 'M12 1l10 4v6c0 6-4 10-10 12C6 21 2 17 2 11V5z', ty: 11 },
+    bow:    { d: 'M2 1h3v22H2zM4 0c12 2 19 10 19 24h-5C18 12 13 6 4 5z', ty: 13 },
+    wand:   { d: 'M9.5 10h5v14h-5zM12 0a7 7 0 1 1 0 14 7 7 0 0 1 0-14z', ty: 7 },
+    charm:  { d: 'M6 3h12l5 6-11 14L1 9z', ty: 10 },
+    power:  { d: 'M15 0L3 14h8l-3 10 13-15h-8z', ty: 12 },
+    ammo:   { d: 'M1 23l2-6 12-12-2-2h9v9l-2-2L8 22z', ty: 12 },
+    spell:  { d: 'M6 2h12a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3z', ty: 12 },
+    other:  { d: 'M12 1a11 11 0 1 1 0 22 11 11 0 0 1 0-22z', ty: 12 },
+  };
+  const STATE_FILL = { good: '#2f9e52', ok: '#c9a227', meh: '#6b7785', no: '#b04040', ignored: '#56606c', unknown: '#56606c', pending: '#3a4452', idle: '#3a4452' };
+  // RaidLoot slot + type -> icon
+  function iconKey(slot, type) {
+    const sl = String(slot || '').toLowerCase();
+    if (/^weapon_(range|throw)/i.test(type || '')) return 'bow';
+    if (/^weapon_arrow/i.test(type || '') || sl === 'ammo') return 'ammo';
+    if (isWeaponType(type)) return 'sword';
+    if (/shield/i.test(type || '')) return 'shield';
+    if (sl === 'primary' || sl === 'secondary') return 'sword';
+    if (sl === 'range') return 'wand';
+    if (sl === 'powersource') return 'power';
+    return SLOT_ICONS[sl] ? sl : 'other';
+  }
+  function badgeSvg(icon, state, text, size) {
+    const ic = SLOT_ICONS[icon] || SLOT_ICONS.other;
+    const fill = STATE_FILL[state] || STATE_FILL.idle;
+    const t = String(text == null ? '' : text);
+    const fs = t.length >= 3 ? 8 : t.length === 2 ? 10.5 : 12.5;
+    return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" style="display:block">` +
+      `<rect x="0.5" y="0.5" width="23" height="23" rx="5" fill="${fill}" fill-opacity="0.3"/>` +   // tinted tile: colour reads even on thin shapes
+      `<path d="${ic.d}" fill="${fill}" stroke="#0b0e12" stroke-width="1" stroke-linejoin="round"/>` +
+      (t ? `<text x="12" y="${ic.ty}" text-anchor="middle" dominant-baseline="central" font-family="system-ui,sans-serif" font-size="${fs}" font-weight="800" fill="#fff" stroke="#0b0e12" stroke-width="2.6" paint-order="stroke">${esc(t)}</text>` : '') +
+      `</svg>`;
+  }
+
   // ---------------------------------------------------------------- local rules (no RaidLoot calls)
   // HoT armor quest Remnants: "<Tier> Remnant of <Slot word>". Tier order lowest -> highest.
   const REMNANT_TIERS = [
@@ -564,17 +626,18 @@
     const bestTier = Math.max(...currentAuctions.map(localKind).filter((k) => k && k.type === 'remnant' && k.slot === kind.slot).map((k) => k.tier), kind.tier);
     // Rank across all 8 tiers: Raid T4 = 1 … Raid T1 = 4, Group T4 = 5 … Group T1 = 8.
     const num = REMNANT_TIERS.length - kind.tier;
+    const icon = kind.slot.toLowerCase();
     return kind.tier === bestTier
-      ? { state: 'good', num: String(num), label: `#${num} · ${kind.slot} ${kind.short} ★`, cls: `#${num} · ${kind.tierLabel} of 4 — best ${kind.slot} Remnant open` }
-      : { state: 'meh', num: String(num), label: `#${num} · ${kind.slot} ${kind.short} ↓`, cls: `#${num} · ${kind.tierLabel} of 4 — a higher ${kind.slot} Remnant is open` };
+      ? { state: 'good', icon, num: String(num), label: `#${num} · ${kind.slot} ${kind.short} ★`, cls: `#${num} · ${kind.tierLabel} of 4 — best ${kind.slot} Remnant open` }
+      : { state: 'meh', icon, num: String(num), label: `#${num} · ${kind.slot} ${kind.short} ↓`, cls: `#${num} · ${kind.tierLabel} of 4 — a higher ${kind.slot} Remnant is open` };
   }
   function localSummary(name) {
     const k = localKind(name);
     if (!k) return null;
     if (k.type === 'dream') {
       return k.level
-        ? { state: 'ignored', num: `L${k.level}`, label: `L${k.level} Rk${k.rank}`, cls: `Level ${k.level} Rank ${k.rank === 3 ? 'III' : 'II'} spell hand-in` }
-        : { state: 'ignored', label: 'spell', cls: 'Spell hand-in' };
+        ? { state: 'ignored', icon: 'spell', num: String(k.level), label: `L${k.level} Rk${k.rank}`, cls: `Level ${k.level} Rank ${k.rank === 3 ? 'III' : 'II'} spell hand-in` }
+        : { state: 'ignored', icon: 'spell', label: 'spell', cls: 'Spell hand-in' };
     }
     return remnantSummary(name, k);
   }
@@ -631,12 +694,14 @@
       anyUsable = true;
       if (r.idx >= 0 && (!best || r.idx < best.idx)) best = { idx: r.idx, cls: r.ch.cls };
     }));
-    const tier = ev.items[0].item.info && ev.items[0].item.info.tier;
+    const info0 = ev.items[0].item.info || {};
+    const tier = info0.tier;
+    const icon = iconKey(info0.slot, info0.type);
     const t = tier ? ' · ' + tier.short : '';
     const tip = (x) => [x, tier && tier.label].filter(Boolean).join(' — ');
-    if (!anyUsable) return anyError ? { state: 'unknown', label: '?' } : { state: 'no', num: '✗', label: '✗', cls: tip(activeClass() + " can't use") };
-    if (!best) return { state: 'meh', num: '—', label: '—' + t, cls: tip('Not in the ranked list') };
-    return { state: best.idx < 3 ? 'good' : best.idx < 10 ? 'ok' : 'meh', num: String(best.idx + 1), label: '#' + (best.idx + 1) + t, cls: tip(best.cls + ' rank #' + (best.idx + 1)) };
+    if (!anyUsable) return anyError ? { state: 'unknown', icon, label: '?' } : { state: 'no', icon, num: '✗', label: '✗', cls: tip(activeClass() + " can't use") };
+    if (!best) return { state: 'meh', icon, num: '—', label: '—' + t, cls: tip('Not in the ranked list') };
+    return { state: best.idx < 3 ? 'good' : best.idx < 10 ? 'ok' : 'meh', icon, num: String(best.idx + 1), label: '#' + (best.idx + 1) + t, cls: tip(best.cls + ' rank #' + (best.idx + 1)) };
   }
 
   // Background checks, two at a time, so a loot dump doesn't hammer RaidLoot.
@@ -736,7 +801,8 @@
       const s = summaryOf(n) || { state: 'idle', label: '' };
       if (S.hideUnusable && (s.state === 'no' || s.state === 'ignored')) { hidden++; return ''; }
       const sel = norm(n) === norm(lastName) ? ' odr-sel' : '';
-      return `<span class="odr-chip odr-c-${s.state}${sel}" data-name="${esc(n)}" title="${esc(s.cls || '')}">${esc(n)}${s.label ? ` <b>${esc(s.label)}</b>` : ''}</span>`;
+      const mini = s.icon ? `<span class="odr-mini">${badgeSvg(s.icon, s.state, '', 14)}</span>` : '';
+      return `<span class="odr-chip odr-c-${s.state}${sel}" data-name="${esc(n)}" title="${esc(s.cls || '')}">${mini}${esc(n)}${s.label ? ` <b>${esc(s.label)}</b>` : ''}</span>`;
     }).join('');
     const out = sorted.length
       ? `<div class="odr-muted odr-chiphead">Open auctions (${sorted.length}, A–Z)${hidden ? ` · ${hidden} hidden` : ''}</div>${html}`
@@ -750,8 +816,12 @@
       const b = tab.querySelector(':scope > .odr-btn');
       if (!b) return;
       const s = summaryOf(name);
-      const txt = s ? (s.num || s.label || '…') : '🔍';
-      if (b.textContent !== txt) b.textContent = txt;
+      const key = s ? `${s.icon || 'other'}|${s.state}|${s.num || ''}` : 'none';
+      if (b.dataset.key !== key) {
+        b.dataset.key = key;
+        if (s) b.innerHTML = badgeSvg(s.icon || 'other', s.state, s.state === 'pending' ? '…' : (s.num || ''), 28);
+        else b.textContent = '🔍';
+      }
       const cls = 'odr-btn odr-badgebtn' + (s ? ' odr-c-' + s.state : '') + (docked && norm(name) === norm(lastName) ? ' odr-selbadge' : '');
       if (b.className !== cls) b.className = cls;
       const tip = (s && s.cls) || 'Check on RaidLoot';
