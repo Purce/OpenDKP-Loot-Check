@@ -39,8 +39,11 @@
     prestige: 'Include',
     matchWeaponType: true,     // compare 1H vs 1H, 2H vs 2H, shields vs shields
     autoAuctions: true,        // look up new auction tabs automatically
-    hideUnusable: false,       // hide auction chips none of your classes can use
-    chars: [{ cls: 'ShadowKnight', order: '1HAgi=4AC=40HP' }],
+    hideUnusable: false,       // hide auction chips your class can't use (and Dream Fragments)
+    activeChar: '',            // character you're bidding as (follows OpenDKP's Character dropdown)
+    charClass: {},             // remembered: character name -> RaidLoot class
+    orders: { ShadowKnight: '1HAgi=4AC=40HP' }, // remembered: class -> RaidLoot sort
+    defaultClass: 'ShadowKnight',
   };
 
   // ---------------------------------------------------------------- settings
@@ -49,7 +52,28 @@
     catch (e) { return JSON.parse(JSON.stringify(DEFAULTS)); }
   }
   let S = loadSettings();
+  // Migrate the old multi-class list (v1.2 and earlier).
+  if (Array.isArray(S.chars)) {
+    S.chars.forEach((c) => { if (c.cls && c.order && !S.orders[c.cls]) S.orders[c.cls] = c.order; });
+    if (S.chars[0]) S.defaultClass = S.chars[0].cls;
+    delete S.chars;
+  }
   const saveSettings = () => GM_setValue('settings', JSON.stringify(S));
+
+  // ---------------------------------------------------------------- character / class
+  const TANKS = ['Warrior', 'Paladin', 'ShadowKnight'];
+  const activeClass = () => S.charClass[S.activeChar] || S.defaultClass;
+  const activeOrder = () => S.orders[activeClass()] || (TANKS.includes(activeClass()) ? '1HAgi=4AC=40HP' : 'HP');
+  const activeProfile = () => ({ cls: activeClass(), order: activeOrder() });
+  // OpenDKP / EQ class names -> RaidLoot class keys
+  function toRLClass(name) {
+    const k = String(name || '').toLowerCase().replace(/[^a-z]/g, '');
+    const alias = { shadowknight: 'ShadowKnight', sk: 'ShadowKnight', shd: 'ShadowKnight', necromancer: 'Necro', nec: 'Necro',
+      magician: 'Mage', mag: 'Mage', war: 'Warrior', pal: 'Paladin', clr: 'Cleric', dru: 'Druid', shm: 'Shaman', enc: 'Enchanter',
+      wiz: 'Wizard', mnk: 'Monk', rog: 'Rogue', rng: 'Ranger', bst: 'Beastlord', ber: 'Berserker', brd: 'Bard' };
+    if (alias[k]) return alias[k];
+    return Object.keys(CLASSES).find((c) => c.toLowerCase() === k) || '';
+  }
 
   // ---------------------------------------------------------------- helpers
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -134,6 +158,7 @@
   function parseInfo(row) {
     const det = row.det;
     const info = { slot: '', type: '', classes: '', level: '', flags: [], stats: '', effects: [], source: row.cells.Source || '' };
+    info.tier = parseTier(info.source);
     if (!det) return info;
     const up = det.querySelector('a[href*="upgrade="]');
     if (up) {
@@ -169,6 +194,15 @@
       if (v) info.effects.push(lab.replace(' Effect:', '') + ': ' + v.replace(/\s*\(.*$/, ''));
     });
     return info;
+  }
+
+  // "Raid: X in House of Thule Tier 4" -> {kind:'Raid', n:4, short:'R4'}; group sources -> G; otherwise T
+  function parseTier(source) {
+    const first = String(source || '').split(';').find((x) => /\bTier\s*\d+/i.test(x));
+    if (!first) return null;
+    const n = +first.match(/\bTier\s*(\d+)/i)[1];
+    const kind = /\bRaid\b/i.test(first) ? 'Raid' : /\bGroup\b/i.test(first) ? 'Group' : '';
+    return { kind, n, short: (kind ? kind[0] : 'T') + n, label: (kind ? kind + ' ' : '') + 'Tier ' + n };
   }
 
   function canUse(classesStr, cls) {
@@ -260,6 +294,13 @@
     #odr-panel button{width:auto!important;height:auto!important;margin:0!important;font:inherit!important;text-transform:none!important;line-height:1.3!important;min-width:0!important}
     #odr-panel input,#odr-panel select{height:auto!important;font:inherit!important;margin:0!important;width:auto}
     #odr-panel .odr-search input{flex:1!important}
+    .odr-who{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 10px 0}
+    .odr-who select{background:#0f1318;color:#e3e7ec;border:1px solid #3a4452;border-radius:5px;padding:3px}
+    #odr-panel .odr-savebtn{background:#8a6d12;color:#fff;border:0;border-radius:5px;padding:3px 8px;cursor:pointer}
+    .odr-who select.odr-attn{border-color:#f0c36b!important;box-shadow:0 0 0 1px #f0c36b}
+    .odr-btn.odr-badgebtn{padding:0 6px;border-radius:8px;font:700 11px/1.6 system-ui,sans-serif;background:#33404e;color:#e3e7ec;opacity:1;white-space:nowrap}
+    .odr-btn.odr-badgebtn.odr-c-good{background:#1f7a3a;color:#fff}.odr-btn.odr-badgebtn.odr-c-ok{background:#8a6d12;color:#fff}
+    .odr-btn.odr-badgebtn.odr-c-no{background:#7a2a2a;color:#fff}.odr-btn.odr-badgebtn.odr-c-ignored{background:#3a4452;color:#c9d1d9}
     .odr-btn{display:inline-block;margin-left:4px;cursor:pointer;font-size:12px;opacity:.75;user-select:none}
     .odr-btn:hover{opacity:1}
   `);
@@ -274,14 +315,57 @@
       <button class="odr-iconbtn" data-act="settings" title="Settings">⚙</button>
       <button class="odr-iconbtn" data-act="close" title="Close">✕</button></div>
     <div class="odr-set"></div>
+    <div class="odr-who"></div>
     <div class="odr-search"><input placeholder="Item name (or select text + Alt+L)"><button data-act="go">Check</button></div>
     <div class="odr-chips"></div>
-    <div class="odr-body"><div class="odr-muted">Click 🔍 next to an auction or item name, select an item name and press Alt+L, or type a name above.</div></div>`;
+    <div class="odr-body"><div class="odr-muted">Click a badge on an auction (or 🔍 next to an item name), select an item name and press Alt+L, or type a name above.</div></div>`;
   document.body.append(toggle, panel);
   const input = panel.querySelector('input');
   const body = panel.querySelector('.odr-body');
   const chips = panel.querySelector('.odr-chips');
   const setBox = panel.querySelector('.odr-set');
+  const whoBox = panel.querySelector('.odr-who');
+
+  function knownChars() {
+    // Your characters are the "Name [dkp]" links in OpenDKP's top bar; plus any remembered ones.
+    const fromPage = [...document.querySelectorAll('a[href^="#/characters/"]')]
+      .map((a) => (a.textContent.trim().match(/^(\S+)\s*\[\d+\]$/) || [])[1]).filter(Boolean);
+    return [...new Set([...fromPage, ...Object.keys(S.charClass), S.activeChar].filter(Boolean))];
+  }
+
+  function renderWho() {
+    const opt = (list, cur) => list.map((v) => `<option ${v === cur ? 'selected' : ''}>${esc(v)}</option>`).join('');
+    const chars = knownChars();
+    const cls = activeClass(), order = activeOrder();
+    const unknown = S.activeChar && !S.charClass[S.activeChar];
+    const html = `
+      ${chars.length ? `<select data-who="char" title="Follows OpenDKP's Character dropdown">${S.activeChar ? '' : '<option value="">(character)</option>'}${opt(chars, S.activeChar)}</select>` : ''}
+      <select data-who="cls" title="Class used for ranking${S.activeChar ? ' — remembered for ' + esc(S.activeChar) : ''}" class="${unknown ? 'odr-attn' : ''}">${opt(Object.keys(CLASSES), cls)}</select>
+      <select data-who="order" title="RaidLoot sort, remembered per class">${opt(ORDERS.includes(order) ? ORDERS : [order, ...ORDERS], order)}</select>
+      ${unknown ? `<button data-who="save" class="odr-savebtn" title="Remember this class for ${esc(S.activeChar)}">Save for ${esc(S.activeChar)}</button>` : ''}`;
+    if (whoBox.dataset.key !== html) { whoBox.innerHTML = html; whoBox.dataset.key = html; }
+  }
+
+  function profileChanged() {
+    saveSettings();
+    renderWho();
+    resetChecks();
+    if (lastName) lookup(lastName);
+  }
+
+  whoBox.addEventListener('click', (e) => {
+    if (e.target.dataset.who !== 'save' || !S.activeChar) return;
+    S.charClass[S.activeChar] = activeClass();
+    saveSettings();
+    renderWho();
+  });
+  whoBox.addEventListener('change', (e) => {
+    const t = e.target, w = t.dataset.who;
+    if (w === 'char') S.activeChar = t.value;
+    if (w === 'cls') { if (S.activeChar) S.charClass[S.activeChar] = t.value; else S.defaultClass = t.value; }
+    if (w === 'order') S.orders[activeClass()] = t.value;
+    profileChanged();
+  });
 
   const openPanel = () => panel.classList.add('open');
   toggle.addEventListener('click', () => panel.classList.toggle('open'));
@@ -293,19 +377,14 @@
         Prestige <select data-k="prestige">${opt(['Include', 'Exclude'], S.prestige)}</select></div>
       <div class="row"><label><input type="checkbox" data-k="matchWeaponType" ${S.matchWeaponType ? 'checked' : ''}> Compare weapons/shields only against the same type</label></div>
       <div class="row"><label><input type="checkbox" data-k="autoAuctions" ${S.autoAuctions ? 'checked' : ''}> Check new auctions automatically</label></div>
-      <div class="row"><label><input type="checkbox" data-k="hideUnusable" ${S.hideUnusable ? 'checked' : ''}> Hide auctions none of my classes can use, and Dream Fragments</label></div>
-      <div class="odr-muted">Classes to rank for (one per character you bid with):</div>
-      ${S.chars.map((c, i) => `<div class="row">
-        <select data-ci="${i}" data-ck="cls">${opt(Object.keys(CLASSES), c.cls)}</select>
-        sorted by <select data-ci="${i}" data-ck="order">${opt(ORDERS.includes(c.order) ? ORDERS : [c.order, ...ORDERS], c.order)}</select>
-        <button data-act="delchar" data-ci="${i}" title="Remove">✕</button></div>`).join('')}
-      <div class="row"><button data-act="addchar">+ Add class</button></div>`;
+      <div class="row"><label><input type="checkbox" data-k="hideUnusable" ${S.hideUnusable ? 'checked' : ''}> Hide auctions my class can't use, and Dream Fragments</label></div>
+      <div class="odr-muted">Class and sort are set at the top of the panel, per character. They follow OpenDKP's Character
+        dropdown, and a character's class is learned when you open its OpenDKP character page.</div>`;
   }
 
   setBox.addEventListener('change', (e) => {
     const t = e.target;
     if (t.dataset.k) S[t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value;
-    if (t.dataset.ci != null && t.dataset.ck) S.chars[+t.dataset.ci][t.dataset.ck] = t.value;
     saveSettings();
     if (t.dataset.k === 'hideUnusable') { renderAuctions(); return; }
     resetChecks();
@@ -320,8 +399,6 @@
     if (act === 'close') panel.classList.remove('open');
     else if (act === 'settings') { renderSettings(); setBox.classList.toggle('open'); }
     else if (act === 'go') lookup(input.value);
-    else if (act === 'addchar') { S.chars.push({ cls: 'Warrior', order: '1AC=10HP' }); saveSettings(); renderSettings(); }
-    else if (act === 'delchar') { S.chars.splice(+t.dataset.ci, 1); saveSettings(); renderSettings(); resetChecks(); if (lastName) lookup(lastName); }
   });
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') lookup(input.value); });
 
@@ -370,7 +447,7 @@
 
   function cardHtml(item, ranks) {
     const i = item.info;
-    const meta = [i.slot, i.type && i.type !== 'Armor' ? i.type.replace(/_/g, ' ') : '', i.level ? 'Lvl ' + i.level : ''].filter(Boolean).join(' · ');
+    const meta = [i.slot, i.type && i.type !== 'Armor' ? i.type.replace(/_/g, ' ') : '', i.level ? 'Lvl ' + i.level : '', i.tier ? i.tier.label : ''].filter(Boolean).join(' · ');
     return `<div class="odr-card">
       <div class="odr-title">${item.icon ? `<img src="${esc(item.icon.startsWith('//') ? 'https:' + item.icon : item.icon)}">` : ''}
         <a href="${esc(item.href)}" target="_blank">${esc(item.name)}</a> <span class="odr-muted">${esc(meta)}</span></div>
@@ -392,13 +469,20 @@
   const REMNANT_SLOTS = { Truth: 'Wrist', Greed: 'Hands', Survival: 'Feet', Knowledge: 'Head', Devotion: 'Arms', Fear: 'Legs', Desire: 'Chest' };
   const REMNANT_RE = new RegExp(`^(${REMNANT_TIERS.map((t) => t[0]).join('|')}) Remnant of (${Object.keys(REMNANT_SLOTS).join('|')})$`, 'i');
 
+  // HoT spell fragments: Minor..Glowing = level 86..90; Nebulous = Rank II, Tangible = Rank III.
+  const DREAM_LEVELS = { minor: 86, lesser: 87, median: 88, greater: 89, glowing: 90 };
   function localKind(name) {
-    if (/\bDream Fragment$/i.test(name)) return { type: 'dream' };
+    if (/\bDream Fragment$/i.test(name)) {
+      const m = String(name).match(/^(Minor|Lesser|Median|Greater|Glowing)\s+(Nebulous|Tangible)\s+Dream Fragment$/i);
+      return m ? { type: 'dream', level: DREAM_LEVELS[m[1].toLowerCase()], rank: /tangible/i.test(m[2]) ? 3 : 2 } : { type: 'dream' };
+    }
     const m = String(name).match(REMNANT_RE);
     if (m) {
       const tier = REMNANT_TIERS.findIndex((t) => t[0].toLowerCase() === m[1].toLowerCase());
       const word = Object.keys(REMNANT_SLOTS).find((k) => k.toLowerCase() === m[2].toLowerCase());
-      return { type: 'remnant', tier, tierWord: REMNANT_TIERS[tier][0], tierLabel: REMNANT_TIERS[tier][1], slot: REMNANT_SLOTS[word] };
+      const label = REMNANT_TIERS[tier][1];                       // e.g. "Raid T3"
+      const short = label[0] + label.slice(-1);                  // e.g. "R3"
+      return { type: 'remnant', tier, tierWord: REMNANT_TIERS[tier][0], tierLabel: label, short, slot: REMNANT_SLOTS[word] };
     }
     return null;
   }
@@ -407,28 +491,34 @@
   function remnantSummary(name, kind) {
     const bestTier = Math.max(...currentAuctions.map(localKind).filter((k) => k && k.type === 'remnant' && k.slot === kind.slot).map((k) => k.tier), kind.tier);
     return kind.tier === bestTier
-      ? { state: 'good', label: `★ ${kind.slot}`, cls: `${kind.tierLabel} — best ${kind.slot} Remnant open` }
-      : { state: 'meh', label: `${kind.slot} ↓`, cls: `${kind.tierLabel} — a higher ${kind.slot} Remnant is open` };
+      ? { state: 'good', label: `★ ${kind.slot} ${kind.short}/4`, cls: `${kind.tierLabel} of 4 — best ${kind.slot} Remnant open` }
+      : { state: 'meh', label: `${kind.slot} ${kind.short}/4 ↓`, cls: `${kind.tierLabel} of 4 — a higher ${kind.slot} Remnant is open` };
   }
   function localSummary(name) {
     const k = localKind(name);
     if (!k) return null;
-    if (k.type === 'dream') return { state: 'ignored', label: 'spell', cls: 'Spell hand-in — ignored' };
+    if (k.type === 'dream') {
+      return k.level
+        ? { state: 'ignored', label: `L${k.level} Rk${k.rank}`, cls: `Level ${k.level} Rank ${k.rank === 3 ? 'III' : 'II'} spell hand-in` }
+        : { state: 'ignored', label: 'spell', cls: 'Spell hand-in' };
+    }
     return remnantSummary(name, k);
   }
 
   function localCardHtml(name, k) {
     if (k.type === 'dream') {
-      return `<div class="odr-card"><div class="odr-title">${esc(name)}</div><div class="odr-muted">Spell hand-in item — ignored, not looked up.</div></div>`;
+      const what = k.level ? `Hand in for a level ${k.level} Rank ${k.rank === 3 ? 'III' : 'II'} spell of your choice.` : 'Spell hand-in item.';
+      return `<div class="odr-card"><div class="odr-title">${esc(name)}</div><div class="odr-muted">${what} Not looked up on RaidLoot.</div></div>`;
     }
     const others = currentAuctions.map((n) => ({ n, k: localKind(n) }))
       .filter((o) => o.k && o.k.type === 'remnant' && o.k.slot === k.slot && norm(o.n) !== norm(name))
       .sort((a, b) => b.k.tier - a.k.tier);
     const s = remnantSummary(name, k);
-    const setLinks = S.chars.map((ch) => `<a href="${esc(RL + searchPath({ name: k.tierWord, class: ch.cls, slot: k.slot, source: eraSource() }))}" target="_blank">${esc(ch.cls)} ${esc(k.slot)} piece</a>`).join(' · ');
+    const ch = activeProfile();
+    const setLinks = `<a href="${esc(RL + searchPath({ name: k.tierWord, class: ch.cls, slot: k.slot, source: eraSource() }))}" target="_blank">${esc(ch.cls)} ${esc(k.slot)} piece</a>`;
     return `<div class="odr-card">
       <div class="odr-title">${esc(name)} <span class="odr-muted">${esc(k.slot)} · ${esc(k.tierLabel)} armor</span></div>
-      <div class="odr-muted">Armor quest Remnant (tier ${k.tier + 1} of ${REMNANT_TIERS.length}) — worked out locally, no RaidLoot lookup.</div>
+      <div class="odr-muted">Armor quest Remnant: ${esc(k.tierLabel)} of 4 (${k.tier + 1} of ${REMNANT_TIERS.length} overall). Worked out locally, no RaidLoot lookup.</div>
       <div class="odr-rank"><span class="odr-badge ${s.state === 'good' ? 'odr-good' : 'odr-meh'}">${s.state === 'good' ? 'Best ' + esc(k.slot) + ' Remnant open' : 'Higher ' + esc(k.slot) + ' Remnant open'}</span></div>
       ${others.length ? `<div class="odr-muted" style="margin-top:4px">Other ${esc(k.slot)} Remnants open: ${others.map((o) => `<span class="odr-chip" data-name="${esc(o.n)}">${esc(o.n)} (${esc(o.k.tierLabel)})</span>`).join(' ')}</div>` : ''}
       <div class="odr-muted" style="margin-top:4px">See the armor it makes: ${setLinks}</div>
@@ -446,7 +536,8 @@
       const items = await Promise.all(f.exact.slice(0, 3).map(async (item) => {
         item.info = parseInfo(item);
         item.outOfEra = f.outOfEra;
-        const ranks = await Promise.all(S.chars.map((ch) => rankFor(item, ch).catch((e) => ({ ch, error: e.message }))));
+        const ch = activeProfile();
+        const ranks = [await rankFor(item, ch).catch((e) => ({ ch, error: e.message }))];
         return { item, ranks };
       }));
       return Object.assign({}, f, { items });
@@ -466,9 +557,12 @@
       anyUsable = true;
       if (r.idx >= 0 && (!best || r.idx < best.idx)) best = { idx: r.idx, cls: r.ch.cls };
     }));
-    if (!anyUsable) return anyError ? { state: 'unknown', label: '?' } : { state: 'no', label: '✗' };
-    if (!best) return { state: 'meh', label: '—' };
-    return { state: best.idx < 3 ? 'good' : best.idx < 10 ? 'ok' : 'meh', label: '#' + (best.idx + 1), cls: best.cls };
+    const tier = ev.items[0].item.info && ev.items[0].item.info.tier;
+    const t = tier ? ' · ' + tier.short : '';
+    const tip = (x) => [x, tier && tier.label].filter(Boolean).join(' — ');
+    if (!anyUsable) return anyError ? { state: 'unknown', label: '?' } : { state: 'no', label: '✗', cls: tip(activeClass() + " can't use") };
+    if (!best) return { state: 'meh', label: '—' + t, cls: tip('Not in the ranked list') };
+    return { state: best.idx < 3 ? 'good' : best.idx < 10 ? 'ok' : 'meh', label: '#' + (best.idx + 1) + t, cls: tip(best.cls + ' rank #' + (best.idx + 1)) };
   }
 
   // Background checks, two at a time, so a loot dump doesn't hammer RaidLoot.
@@ -529,12 +623,12 @@
   }
 
   // ---------------------------------------------------------------- page hooks
-  function addBtn(host, getName) {
+  function addBtn(host, getName, text = '🔍') {
     if (host.querySelector(':scope > .odr-btn')) return;
     const b = document.createElement('span');
     b.className = 'odr-btn';
     b.title = 'Check on RaidLoot';
-    b.textContent = '🔍';
+    b.textContent = text;
     b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); lookup(getName()); });
     host.appendChild(b);
   }
@@ -561,32 +655,71 @@
     const html = sorted.map((n) => {
       const s = summaryOf(n) || { state: 'idle', label: '' };
       if (S.hideUnusable && (s.state === 'no' || s.state === 'ignored')) { hidden++; return ''; }
-      return `<span class="odr-chip odr-c-${s.state}" data-name="${esc(n)}" title="${esc(s.cls ? 'Best: ' + s.cls : '')}">${esc(n)}${s.label ? ` <b>${esc(s.label)}</b>` : ''}</span>`;
+      return `<span class="odr-chip odr-c-${s.state}" data-name="${esc(n)}" title="${esc(s.cls || '')}">${esc(n)}${s.label ? ` <b>${esc(s.label)}</b>` : ''}</span>`;
     }).join('');
     const out = sorted.length
       ? `<div class="odr-muted odr-chiphead">Open auctions (${sorted.length}, A–Z)${hidden ? ` · ${hidden} hidden` : ''}</div>${html}`
       : '';
-    if (chips.innerHTML !== out) chips.innerHTML = out;
+    // Compare with what we last wrote (not innerHTML, which the browser re-serialises), so chips
+    // are only rebuilt when something changed and clicks aren't lost mid-rebuild.
+    if (chips.dataset.key !== out) { chips.innerHTML = out; chips.dataset.key = out; }
 
-    // Badge on each OpenDKP auction tab's 🔍 so you can see the verdict without opening the panel.
+    // Badge on each OpenDKP auction tab: rank / armor slot + tier / spell level.
     auctionTabs.forEach(({ tab, name }) => {
       const b = tab.querySelector(':scope > .odr-btn');
       if (!b) return;
       const s = summaryOf(name);
-      const txt = '🔍' + (s && s.label ? ' ' + s.label : '');
+      const txt = s ? (s.label || '…') : '🔍';
       if (b.textContent !== txt) b.textContent = txt;
-      const cls = 'odr-btn' + (s ? ' odr-c-' + s.state : '');
+      const cls = 'odr-btn odr-badgebtn' + (s ? ' odr-c-' + s.state : '');
       if (b.className !== cls) b.className = cls;
+      const tip = (s && s.cls) || 'Check on RaidLoot';
+      if (b.title !== tip) b.title = tip;
     });
 
-    // Toggle button shows how many open auctions at least one of your classes can use.
+    // Toggle button: who you're bidding as, and how many open auctions that class can use.
     const relevant = sorted.filter((n) => !(localKind(n) && localKind(n).type === 'dream'));
     const usable = relevant.map(summaryOf).filter((s) => s && !['pending', 'no', 'unknown', 'ignored'].includes(s.state)).length;
-    const t = '⚖ Loot check' + (relevant.length ? ` · ${usable}/${relevant.length} usable` : '');
+    const who = (S.activeChar ? S.activeChar + ' ' : '') + '(' + CLASSES[activeClass()] + ')';
+    const t = `⚖ ${who}` + (relevant.length ? ` · ${usable}/${relevant.length} usable` : '');
     if (toggle.textContent !== t) toggle.textContent = t;
   }
 
+  // The character picked in OpenDKP's "Character Select" dropdown (a PrimeNG dropdown whose label is the name).
+  let lastDropdownChar = null;
+  function selectedChar() {
+    const names = new Set(knownChars());
+    for (const el of document.querySelectorAll('.p-dropdown-label, [role=combobox]')) {
+      if (panel.contains(el)) continue;
+      const t = el.textContent.trim();
+      if (names.has(t)) return t;
+    }
+    return null;
+  }
+  function followCharacterDropdown() {
+    const sel = selectedChar();
+    if (!sel || sel === lastDropdownChar) return;
+    lastDropdownChar = sel;
+    if (sel !== S.activeChar) { S.activeChar = sel; profileChanged(); }
+  }
+
+  // On one of your own character pages (#/characters/<id>), remember that character's class.
+  function learnClass() {
+    if (!/^#\/characters\/\d+/.test(location.hash)) return;
+    const name = (document.querySelector('input[placeholder="Enter name here..."]') || {}).value;
+    const cls = toRLClass((document.querySelector('input[placeholder="Class"]') || {}).value);
+    if (!name || !cls) return;
+    const n = name.trim();
+    if (!knownChars().includes(n) || S.charClass[n] === cls) return;
+    S.charClass[n] = cls;
+    if (n === S.activeChar) profileChanged(); else { saveSettings(); renderWho(); }
+  }
+
   function scan() {
+    followCharacterDropdown();
+    learnClass();
+    renderWho();
+
     // 1) Auction tabs (PrimeNG tab view headers)
     const tabs = document.querySelectorAll('.p-tabview-nav li .p-tabview-nav-link, .p-tabview-nav li > a');
     const current = [], tabList = [];
@@ -595,7 +728,7 @@
       if (!name || /^welcome$/i.test(name) || name.length > 90) return;
       current.push(name);
       tabList.push({ tab, name });
-      addBtn(tab, () => auctionName(tab));
+      addBtn(tab, () => auctionName(tab), '…');
       if (S.autoAuctions && !localKind(name)) {   // Remnants and Dream Fragments need no lookup
         bgCheck(name);
         // Show the first auction's details automatically if the panel isn't already showing something.
@@ -626,6 +759,7 @@
     clearTimeout(timer);
     timer = setTimeout(scan, 400);
   }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  setInterval(learnClass, 1500);   // form values load without DOM changes
   scan();
 })();
 

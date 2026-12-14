@@ -1,8 +1,9 @@
 # OpenDKP Loot Check
 
 Shows, right on the OpenDKP bidding page, how good an auctioned item is for **your** classes:
-its RaidLoot stats, its rank for your class/slot/expansion ("#2 of 50 · 95% of best"), whether
-your classes can use it at all, and the best HoT armor Remnant per slot. Saves the copy-paste
+its RaidLoot stats, its rank for your class/slot/expansion ("#2 · R4" = 2nd best, from a Raid Tier 4
+event), whether your class can use it at all, the best HoT armor Remnant per slot with its tier
+("★ Wrist R3/4"), and which spell level a Dream Fragment is for ("L88 Rk3"). Saves the copy-paste
 between OpenDKP and RaidLoot.
 
 It's about 600 lines of plain, readable JavaScript in one file: no frameworks, no minifying,
@@ -15,7 +16,10 @@ no tracking. You can read all of it before you install it.
   🔍 button and a side panel.
 - Looks those names up on **raidloot.com** (normal page requests, the same ones your browser makes
   when you search there). Item icons load from `cdn.raidloot.com`.
-- Saves your panel settings (classes, sort order, expansion) in the browser's local storage.
+- Follows OpenDKP's *Character* dropdown so rankings use the class of the character you're bidding as.
+  It learns each of **your** characters' classes when you open their OpenDKP character page (or you pick
+  it in the panel). Names and classes are saved only in your browser.
+- Saves your panel settings (character classes, sort order per class, expansion) in the browser's local storage.
 
 **Doesn't**
 - Read or send your OpenDKP login, cookies, DKP, characters or bids. It never talks to the OpenDKP server.
