@@ -552,32 +552,35 @@
   }
 
   // ---------------------------------------------------------------- slot-shaped rank badges
-  // Simple silhouettes (24x24) for each equipment slot; the rank number is drawn on top.
-  // ty = where the number sits vertically on that shape.
+  // Simple silhouettes (24x24), drawn after the common shapes of EQ's own icons for each slot
+  // (pairs of gauntlets/boots/greaves, bent arm guard, bracer tube, ring and belt in perspective...).
+  // rule = fill rule for cut-outs; t = transform (weapons lie diagonally, like EQ's icons).
   const SLOT_ICONS = {
-    head:   { d: 'M3 15a9 9 0 0 1 18 0v3h-3v4H6v-4H3z', ty: 14 },
-    face:   { d: 'M12 2c5 0 8 4 8 9s-4 11-8 11-8-6-8-11 3-9 8-9z', ty: 12 },
-    ear:    { d: 'M12 0a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM12 7c5 5 8 9 8 11.5a8 8 0 0 1-16 0C4 16 7 12 12 7z', ty: 17 },
-    neck:   { d: 'M2 0h4c0 5 3 7 6 7s6-2 6-7h4c0 6-3 10-7 11l6 6-9 7-9-7 6-6C5 10 2 6 2 0z', ty: 18 },
-    shoulders: { d: 'M1 13C1 7 6 4 12 4s11 3 11 9v5h-6v-4H7v4H1z', ty: 11 },
-    arms:   { d: 'M6.5 1.5h11l1 3-1.2 1.3.9 12.7 1.3 2.2-1 2H6.5l-1-2 1.3-2.2.9-12.7-1.2-1.3zM8.6 8.2h6.8v1.6H8.6zM8.3 14.2h7.4v1.6H8.3z', ty: 12, rule: 'evenodd' },
-    back:   { d: 'M8 1h8l2 3c3 6 4 12 5 18H1C2 16 3 10 6 4z', ty: 14 },
-    wrist:  { d: 'M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z', ty: 12 },
-    hands:  { d: 'M6 23V10C6 5 8 2 12 2s6 3 6 7v4l3-3a1.6 1.6 0 0 1 2.3 2.2L18 18v5z', ty: 13 },
-    fingers:{ d: 'M12 6a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM8 0h8l2 4H6z', ty: 15 },
-    chest:  { d: 'M8 1l4 2 4-2 7 5-3 5-2-1v13H6V10l-2 1-3-5z', ty: 13 },
-    legs:   { d: 'M4 1h16l1 22h-7l-2-13-2 13H3z', ty: 8 },
-    feet:   { d: 'M4 1h9v10l7 3c2 1 3 3 3 5v4H4z', ty: 16 },
-    waist:  { d: 'M1 10.2h22v3.6H1zM8 6.5h8v11H8zM10.2 8.7h3.6v6.6h-3.6z', ty: 12, rule: 'evenodd' },
-    sword:  { d: 'M9 0h6l1 13h5v4h-6v3h2v4H7v-4h2v-3H3v-4h5z', ty: 8 },
-    shield: { d: 'M12 1l10 4v6c0 6-4 10-10 12C6 21 2 17 2 11V5z', ty: 11 },
-    bow:    { d: 'M2 1h3v22H2zM4 0c12 2 19 10 19 24h-5C18 12 13 6 4 5z', ty: 13 },
-    wand:   { d: 'M9.5 10h5v14h-5zM12 0a7 7 0 1 1 0 14 7 7 0 0 1 0-14z', ty: 7 },
-    charm:  { d: 'M6 3h12l5 6-11 14L1 9z', ty: 10 },
-    power:  { d: 'M15 0L3 14h8l-3 10 13-15h-8z', ty: 12 },
-    ammo:   { d: 'M1 23l2-6 12-12-2-2h9v9l-2-2L8 22z', ty: 12 },
-    spell:  { d: 'M4.5 1h15a2.75 2.75 0 0 1 0 5.5h-15a2.75 2.75 0 0 1 0-5.5zM6 6.5h12v11H6zM4.5 17.5h15a2.75 2.75 0 0 1 0 5.5h-15a2.75 2.75 0 0 1 0-5.5zM8.2 9.4h7.6v1.3H8.2zM8.2 12.6h5.6v1.3H8.2z', ty: 12, rule: 'evenodd' },
-    other:  { d: 'M12 1a11 11 0 1 1 0 22 11 11 0 0 1 0-22z', ty: 12 },
+    head: { d: 'M12 1C6.5 1 3.5 5 3.5 10v9l3 3h11l3-3v-9C20.5 5 17.5 1 12 1zM6.5 10.5h11v2h-4.5v6h-2v-6H6.5z', rule: 'evenodd' },   // full helm, T visor
+    face: { d: 'M12 1.5c5 0 8 3 8 8.5 0 6-4 12.5-8 12.5S4 16 4 10c0-5.5 3-8.5 8-8.5zM6.6 9l3.8.7-.3 2-3.3-.6zM17.4 9l-3.8.7.3 2 3.3-.6zM10 16.8h4V18h-4z', rule: 'evenodd' },   // mask
+    ear: { d: 'M12 .5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM12 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2zM11 5.4h2V10h-2zM12 9.8c3.4 0 6 2.8 6 6.2s-2.6 6.8-6 6.8-6-3.4-6-6.8 2.6-6.2 6-6.2z', rule: 'evenodd' },   // earring: hook + drop
+    neck: { d: 'M1 3.5c3 3 6 5 11 5s8-2 11-5c0 9-5 14.5-11 14.5S1 12.5 1 3.5zM12 16l3.2 3.8L12 23.6l-3.2-3.8z' },   // gorget + pendant
+    shoulders: { d: 'M1 15c0-5.5 2.8-9 7.2-9 2.3 0 3.8 1.2 3.8 1.2S13.5 6 15.8 6C20.2 6 23 9.5 23 15v3c-1.6-2.2-3.6-3.3-5.4-3.3-1.7 0-3.3.6-5.6 2.1-2.3-1.5-3.9-2.1-5.6-2.1-1.8 0-3.8 1.1-5.4 3.3z' },   // pauldrons
+    arms: { d: 'M1.5 18L13 5.5C15 3 18.5 1.8 21 3.5c2 1.5 2 4.5 1.4 11l-4.4.2-.4-4.7L5.5 22zM8.6 11.6l2.9 2.9-1 1-2.9-2.9zM17.2 6.1l3.4-.9.35 1.35-3.4.9z', rule: 'evenodd' },   // bent arm guard
+    back: { d: 'M8 1h8c1 0 1.5.8 2 2 1 4 3 10 5 17l-2.5 2-2.5-1.5L15.5 22 13 20.5 11 22l-2.5-1.5L6 22l-2.5-1.5L1 22C3 13 5 6 6 3c.5-1.2 1-2 2-2zM10 1h4l-2 3.2z', rule: 'evenodd' },   // cloak
+    wrist: { d: 'M5.5 4c0-1.7 2.9-3 6.5-3s6.5 1.3 6.5 3l1 16c0 1.7-3.4 3-7.5 3s-7.5-1.3-7.5-3zM7.7 4.1c0 .9 1.9 1.7 4.3 1.7s4.3-.8 4.3-1.7-1.9-1.7-4.3-1.7-4.3.8-4.3 1.7zM6 11.5h12.3l.15 2.2H5.85z', rule: 'evenodd' },   // bracer tube
+    hands: { d: 'M1 23V11.5C1 8 2.5 5.5 5.5 5.5S10 8 10 11v2.5l1.3-1.3a1.1 1.1 0 0 1 1.6 1.6L10 17v6zM23 23V11.5C23 8 21.5 5.5 18.5 5.5S14 8 14 11v2.5l-1.3-1.3a1.1 1.1 0 0 0-1.6 1.6L14 17v6z' },   // pair of gauntlets
+    fingers: { d: 'M12 7c6 0 10.5 3.6 10.5 8S18 23 12 23 1.5 19.4 1.5 15 6 7 12 7zM12 10.5c-4 0-6.8 2-6.8 4.5S8 19.5 12 19.5s6.8-2 6.8-4.5S16 10.5 12 10.5zM8.5 1h7l2 3-5.5 4.5L6.5 4z' },   // ring in perspective + gem
+    chest: { d: 'M4 3l4-1.5c1 1.5 2.5 2.5 4 2.5s3-1 4-2.5L20 3l1.5 6-1.5 3 .5 7L18 22H6l-2.5-3 .5-7-1.5-3z' },   // breastplate
+    legs: { d: 'M3.5 1h7l-.3 8.5 1 2-1.2 10.5H5L4 11.5l.5-2zM20.5 1h-7l.3 8.5-1 2 1.2 10.5H19l1-10.5-.5-2z' },   // pair of greaves
+    feet: { d: 'M1 3.5h5.5v10l4 2.3c.8.5 1.2 1.2 1.2 2.1V22.5H1zM12.3 1.5h5.5v10l4 2.3c.8.5 1.2 1.2 1.2 2.1V20.5H12.3z' },   // pair of boots
+    waist: { d: 'M12 6c6.4 0 11 2.7 11 6s-4.6 6-11 6S1 15.3 1 12s4.6-6 11-6zM12 9c-5 0-8 1.4-8 3s3 3 8 3 8-1.4 8-3-3-3-8-3zM8.5 13h7v7h-7zM10.5 15v3h3v-3z' },   // belt loop + buckle
+    sword: { d: 'M10.3 2.2L12 .2l1.7 2 .3 12.8h-4.3zM6 15h12v2.2H6zM11 17.2h2v4.3h-2zM12 21a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2z', t: 'rotate(45 12 12)' },   // 1H weapon
+    twohand: { d: 'M11.2 2.5h1.6V25.5h-1.6zM12.8 3.2c4.2 0 7.4 2.6 7.4 5.8s-3.2 5.8-7.4 5.8c1.6-1.7 2.4-3.7 2.4-5.8s-.8-4.1-2.4-5.8zM11.2 7.3L7.4 9l3.8 1.7zM12 -1.2l1.3 3.8h-2.6z', t: 'rotate(45 12 12)' },   // 2H polearm
+    claw: { d: 'M3.5 2.5c3.2 2.2 4.6 6 4.8 10.5H5.6C5.5 9 4.8 5.8 3.5 2.5zM10.5 1c2 3.4 2.6 7.6 2.5 12h-2.7c.1-4.4 0-8.4.2-12zM19.5 2.5c-1.5 3.6-2.4 7-2.5 10.5h-2.6c.4-4.5 1.9-8 5.1-10.5zM3.5 13.5h17v3.5c0 3.3-3.5 5.5-8.5 5.5s-8.5-2.2-8.5-5.5z' },   // hand-to-hand
+    shield: { d: 'M12 1a11 11 0 1 1 0 22a11 11 0 1 1 0-22zM12 3.3a8.7 8.7 0 1 0 0 17.4a8.7 8.7 0 1 0 0-17.4zM12 4.5a7.5 7.5 0 1 1 0 15a7.5 7.5 0 1 1 0-15z' },   // round targe
+    bow: { d: 'M5 1c9 2 13 6.5 13 11s-4 9-13 11v-2.2c7-1.8 10.4-5.3 10.4-8.8S12 5 5 3.2zM4.2 1.4h1.3v21.2H4.2zM15.8 9.5h3.2v5h-3.2z', t: 'rotate(45 12 12)' },   // bow
+    wand: { d: 'M12 1a8 8 0 1 1 0 16 8 8 0 0 1 0-16zM7 18.5h10l1.8 4.5H5.2z' },   // range item: orb on stand
+    charm: { d: 'M6 3h12l5 6-11 14L1 9zM6.8 9h10.4L12 16z', rule: 'evenodd' },   // charm gem
+    power: { d: 'M12 1a11 11 0 1 1 0 22a11 11 0 1 1 0-22zM13.8 4.8L6.6 13.2h4.8l-1.8 6 7.8-9h-4.8z', rule: 'evenodd' },   // power source orb
+    ammo: { d: 'M1 23l2-6 12-12-2-2h9v9l-2-2L8 22z' },   // ammo
+    spell: { d: 'M4.5 1h15a2.75 2.75 0 0 1 0 5.5h-15a2.75 2.75 0 0 1 0-5.5zM6 6.5h12v11H6zM4.5 17.5h15a2.75 2.75 0 0 1 0 5.5h-15a2.75 2.75 0 0 1 0-5.5zM8.2 9.4h7.6v1.3H8.2zM8.2 12.6h5.6v1.3H8.2z', rule: 'evenodd' },   // spell scroll
+    other: { d: 'M12 1a11 11 0 1 1 0 22 11 11 0 0 1 0-22z' },   // other
   };
   const STATE_FILL = { good: '#2f9e52', ok: '#c9a227', meh: '#6b7785', no: '#b04040', ignored: '#56606c', unknown: '#56606c', pending: '#3a4452', idle: '#3a4452' };
   // RaidLoot slot + type -> icon
@@ -585,6 +588,8 @@
     const sl = String(slot || '').toLowerCase();
     if (/^weapon_(range|throw)/i.test(type || '')) return 'bow';
     if (/^weapon_arrow/i.test(type || '') || sl === 'ammo') return 'ammo';
+    if (/^weapon_2hand/i.test(type || '')) return 'twohand';
+    if (/^weapon_h2h/i.test(type || '')) return 'claw';
     if (isWeaponType(type)) return 'sword';
     if (/shield/i.test(type || '')) return 'shield';
     if (sl === 'primary' || sl === 'secondary') return 'sword';
@@ -608,7 +613,7 @@
   function shapeSvg(icon) {
     const ic = SLOT_ICONS[icon] || SLOT_ICONS.other;
     return `<svg viewBox="-2 -2 28 28" width="100%" height="100%" aria-hidden="true" style="display:block">` +
-      `<path d="${ic.d}" fill="${SHAPE_FILL}"${ic.rule ? ` fill-rule="${ic.rule}"` : ''} stroke="#0b0e12" stroke-width="1" stroke-linejoin="round"/></svg>`;
+      `<path d="${ic.d}" fill="${SHAPE_FILL}"${ic.rule ? ` fill-rule="${ic.rule}"` : ''}${ic.t ? ` transform="${ic.t}"` : ''} stroke="#0b0e12" stroke-width="1" stroke-linejoin="round"/></svg>`;
   }
   function badgeSvg(icon, state, text, size) {
     const ic = SLOT_ICONS[icon] || SLOT_ICONS.other;
@@ -618,7 +623,7 @@
     return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" style="display:block">` +
       `<rect x="0.5" y="0.5" width="23" height="23" rx="5" fill="${fill}" fill-opacity="0.3"/>` +   // tinted tile: colour reads even on thin shapes
       `<path d="${ic.d}" fill="${fill}" stroke="#0b0e12" stroke-width="1" stroke-linejoin="round"/>` +
-      (t ? `<text x="12" y="${ic.ty}" text-anchor="middle" dominant-baseline="central" font-family="system-ui,sans-serif" font-size="${fs}" font-weight="800" fill="#fff" stroke="#0b0e12" stroke-width="2.6" paint-order="stroke">${esc(t)}</text>` : '') +
+      (t ? `<text x="12" y="${ic.ty || 12}" text-anchor="middle" dominant-baseline="central" font-family="system-ui,sans-serif" font-size="${fs}" font-weight="800" fill="#fff" stroke="#0b0e12" stroke-width="2.6" paint-order="stroke">${esc(t)}</text>` : '') +
       `</svg>`;
   }
 
