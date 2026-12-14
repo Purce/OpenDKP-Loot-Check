@@ -261,6 +261,8 @@
   // ---------------------------------------------------------------- UI
   GM_addStyle(`
     #odr-toggle{position:fixed;right:0;top:0;width:30px;box-sizing:border-box;z-index:2147483000;writing-mode:vertical-rl;background:#2d6cdf;color:#fff;border:0;border-radius:0 0 0 8px;padding:12px 6px;font:600 13px system-ui,sans-serif;cursor:pointer;box-shadow:-2px 2px 8px #0008;max-height:100vh;overflow:hidden;white-space:nowrap}
+    #odr-toggle:not(.off){width:30px!important;min-width:0!important;height:auto!important;margin:0!important;padding:12px 6px!important;text-transform:none!important;letter-spacing:normal!important;line-height:1.2!important;font:600 13px system-ui,sans-serif!important}
+    #odr-toggle.off{margin:0!important;height:auto!important;min-width:0!important;text-transform:none!important;line-height:1.4!important}
     #odr-toggle.docked{display:none}
     #odr-toggle.off{writing-mode:horizontal-tb;width:auto;padding:2px 7px;font-size:11px;background:#3a4452;opacity:.55;border-radius:0 0 0 6px;box-shadow:none}
     #odr-toggle.off:hover{opacity:1}
