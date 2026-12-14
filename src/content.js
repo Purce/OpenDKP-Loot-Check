@@ -249,9 +249,12 @@
 
   // ---------------------------------------------------------------- UI
   GM_addStyle(`
-    #odr-toggle{position:fixed;right:16px;bottom:16px;z-index:2147483000;background:#2d6cdf;color:#fff;border:0;border-radius:20px;padding:8px 14px;font:600 13px system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 8px #0008}
-    #odr-panel{position:fixed;right:16px;top:64px;bottom:64px;width:520px;max-width:calc(100vw - 32px);z-index:2147483000;background:#1b2129;color:#e3e7ec;border:1px solid #3a4452;border-radius:10px;box-shadow:0 6px 24px #000a;font:13px/1.4 system-ui,sans-serif;display:none;flex-direction:column}
+    #odr-toggle{position:fixed;right:0;top:35%;z-index:2147483000;writing-mode:vertical-rl;background:#2d6cdf;color:#fff;border:0;border-radius:8px 0 0 8px;padding:12px 6px;font:600 13px system-ui,sans-serif;cursor:pointer;box-shadow:-2px 2px 8px #0008}
+    #odr-toggle.docked{display:none}
+    #odr-panel{position:fixed;right:0;top:0;bottom:0;width:440px;z-index:2147483000;background:#1b2129;color:#e3e7ec;border-left:1px solid #3a4452;box-shadow:-4px 0 14px #0007;font:13px/1.4 system-ui,sans-serif;display:none;flex-direction:column}
     #odr-panel.open{display:flex}
+    .odr-grip{position:absolute;left:-4px;top:0;bottom:0;width:8px;cursor:ew-resize;z-index:1}
+    .odr-grip:hover,.odr-grip.drag{background:#2d6cdf55}
     #odr-panel *{box-sizing:border-box}
     #odr-panel a{color:#7fb3ff;text-decoration:none} #odr-panel a:hover{text-decoration:underline}
     .odr-head{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid #3a4452}
@@ -311,9 +314,10 @@
   const panel = document.createElement('div');
   panel.id = 'odr-panel';
   panel.innerHTML = `
+    <div class="odr-grip" title="Drag to resize"></div>
     <div class="odr-head"><b>Loot check · RaidLoot</b>
       <button class="odr-iconbtn" data-act="settings" title="Settings">⚙</button>
-      <button class="odr-iconbtn" data-act="close" title="Close">✕</button></div>
+      <button class="odr-iconbtn" data-act="close" title="Collapse (Alt+L toggles)">⟩</button></div>
     <div class="odr-set"></div>
     <div class="odr-who"></div>
     <div class="odr-search"><input placeholder="Item name (or select text + Alt+L)"><button data-act="go">Check</button></div>
@@ -367,8 +371,73 @@
     profileChanged();
   });
 
-  const openPanel = () => panel.classList.add('open');
-  toggle.addEventListener('click', () => panel.classList.toggle('open'));
+  // ---- Docked side panel: the page is narrowed by the panel's width instead of being covered.
+  // Normal content is pushed with a right margin on <html>; fixed-position bars that reach the right
+  // edge (OpenDKP's top bar, overlays) get their right edge moved in as well, and restored on collapse.
+  const panelWidth = () => Math.max(300, Math.min(Math.round(window.innerWidth * 0.6), S.panelWidth || 440));
+  const shifted = new Map(); // element -> original inline {left,right,width}
+  let docked = false;
+  function restoreShifted() {
+    shifted.forEach((o, el) => { el.style.left = o.left; el.style.right = o.right; el.style.width = o.width; });
+    shifted.clear();
+  }
+  function shiftFixedBars(w) {
+    const edge = document.documentElement.clientWidth;
+    for (const el of document.body.querySelectorAll('*')) {
+      if (el === panel || el === toggle || panel.contains(el)) continue;
+      if (getComputedStyle(el).position !== 'fixed') continue;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height || r.right < edge - 2 || shifted.has(el)) continue;
+      shifted.set(el, { left: el.style.left, right: el.style.right, width: el.style.width });
+      el.style.left = r.left + 'px';
+      el.style.right = w + 'px';
+      el.style.width = 'auto';
+    }
+  }
+  function applyDock() {
+    const w = panelWidth();
+    panel.style.width = w + 'px';
+    restoreShifted();
+    document.documentElement.style.marginRight = docked ? w + 'px' : '';
+    panel.classList.toggle('open', docked);
+    toggle.classList.toggle('docked', docked);
+    if (docked) shiftFixedBars(w);
+  }
+  function setDocked(on) {
+    if (docked === on) return;
+    docked = on;
+    S.panelOpen = on;
+    saveSettings();
+    applyDock();
+  }
+  const openPanel = () => setDocked(true);
+  toggle.addEventListener('click', () => setDocked(!docked));
+  let resizeTimer = null;
+  window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => docked && applyDock(), 200); });
+  // New fixed bars can appear after navigation: re-check now and then while docked (cheap; only adds).
+  setInterval(() => { if (docked) shiftFixedBars(panelWidth()); }, 3000);
+
+  // Drag the left edge to resize; the width is remembered.
+  const grip = panel.querySelector('.odr-grip');
+  grip.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    grip.classList.add('drag');
+    const move = (ev) => {
+      S.panelWidth = Math.round(document.documentElement.clientWidth + (parseFloat(document.documentElement.style.marginRight) || 0) - ev.clientX);
+      const w = panelWidth();
+      panel.style.width = w + 'px';
+      document.documentElement.style.marginRight = w + 'px';
+    };
+    const up = () => {
+      document.removeEventListener('mousemove', move);
+      document.removeEventListener('mouseup', up);
+      grip.classList.remove('drag');
+      saveSettings();
+      applyDock();
+    };
+    document.addEventListener('mousemove', move);
+    document.addEventListener('mouseup', up);
+  });
 
   function renderSettings() {
     const opt = (list, cur) => list.map((v) => `<option ${v === cur ? 'selected' : ''}>${esc(v)}</option>`).join('');
@@ -396,7 +465,7 @@
     if (!t) return;
     if (t.dataset.name) { lookup(t.dataset.name); return; }
     const act = t.dataset.act;
-    if (act === 'close') panel.classList.remove('open');
+    if (act === 'close') setDocked(false);
     else if (act === 'settings') { renderSettings(); setBox.classList.toggle('open'); }
     else if (act === 'go') lookup(input.value);
   });
@@ -405,7 +474,7 @@
   document.addEventListener('keydown', (e) => {
     if (e.altKey && (e.key === 'l' || e.key === 'L')) {
       const sel = String(window.getSelection() || '').trim();
-      if (sel) { e.preventDefault(); lookup(sel); } else { openPanel(); input.focus(); }
+      if (sel) { e.preventDefault(); lookup(sel); } else if (docked) setDocked(false); else { openPanel(); input.focus(); }
     }
   });
 
@@ -490,16 +559,18 @@
   // Highest-tier Remnant per slot among the open auctions is the one worth bidding on.
   function remnantSummary(name, kind) {
     const bestTier = Math.max(...currentAuctions.map(localKind).filter((k) => k && k.type === 'remnant' && k.slot === kind.slot).map((k) => k.tier), kind.tier);
+    // Rank across all 8 tiers: Raid T4 = 1 … Raid T1 = 4, Group T4 = 5 … Group T1 = 8.
+    const num = REMNANT_TIERS.length - kind.tier;
     return kind.tier === bestTier
-      ? { state: 'good', label: `★ ${kind.slot} ${kind.short}/4`, cls: `${kind.tierLabel} of 4 — best ${kind.slot} Remnant open` }
-      : { state: 'meh', label: `${kind.slot} ${kind.short}/4 ↓`, cls: `${kind.tierLabel} of 4 — a higher ${kind.slot} Remnant is open` };
+      ? { state: 'good', num: String(num), label: `#${num} · ${kind.slot} ${kind.short} ★`, cls: `#${num} · ${kind.tierLabel} of 4 — best ${kind.slot} Remnant open` }
+      : { state: 'meh', num: String(num), label: `#${num} · ${kind.slot} ${kind.short} ↓`, cls: `#${num} · ${kind.tierLabel} of 4 — a higher ${kind.slot} Remnant is open` };
   }
   function localSummary(name) {
     const k = localKind(name);
     if (!k) return null;
     if (k.type === 'dream') {
       return k.level
-        ? { state: 'ignored', label: `L${k.level} Rk${k.rank}`, cls: `Level ${k.level} Rank ${k.rank === 3 ? 'III' : 'II'} spell hand-in` }
+        ? { state: 'ignored', num: `L${k.level}`, label: `L${k.level} Rk${k.rank}`, cls: `Level ${k.level} Rank ${k.rank === 3 ? 'III' : 'II'} spell hand-in` }
         : { state: 'ignored', label: 'spell', cls: 'Spell hand-in' };
     }
     return remnantSummary(name, k);
@@ -560,9 +631,9 @@
     const tier = ev.items[0].item.info && ev.items[0].item.info.tier;
     const t = tier ? ' · ' + tier.short : '';
     const tip = (x) => [x, tier && tier.label].filter(Boolean).join(' — ');
-    if (!anyUsable) return anyError ? { state: 'unknown', label: '?' } : { state: 'no', label: '✗', cls: tip(activeClass() + " can't use") };
-    if (!best) return { state: 'meh', label: '—' + t, cls: tip('Not in the ranked list') };
-    return { state: best.idx < 3 ? 'good' : best.idx < 10 ? 'ok' : 'meh', label: '#' + (best.idx + 1) + t, cls: tip(best.cls + ' rank #' + (best.idx + 1)) };
+    if (!anyUsable) return anyError ? { state: 'unknown', label: '?' } : { state: 'no', num: '✗', label: '✗', cls: tip(activeClass() + " can't use") };
+    if (!best) return { state: 'meh', num: '—', label: '—' + t, cls: tip('Not in the ranked list') };
+    return { state: best.idx < 3 ? 'good' : best.idx < 10 ? 'ok' : 'meh', num: String(best.idx + 1), label: '#' + (best.idx + 1) + t, cls: tip(best.cls + ' rank #' + (best.idx + 1)) };
   }
 
   // Background checks, two at a time, so a loot dump doesn't hammer RaidLoot.
@@ -669,7 +740,7 @@
       const b = tab.querySelector(':scope > .odr-btn');
       if (!b) return;
       const s = summaryOf(name);
-      const txt = s ? (s.label || '…') : '🔍';
+      const txt = s ? (s.num || s.label || '…') : '🔍';
       if (b.textContent !== txt) b.textContent = txt;
       const cls = 'odr-btn odr-badgebtn' + (s ? ' odr-c-' + s.state : '');
       if (b.className !== cls) b.className = cls;
@@ -760,6 +831,7 @@
     timer = setTimeout(scan, 400);
   }).observe(document.body, { childList: true, subtree: true, characterData: true });
   setInterval(learnClass, 1500);   // form values load without DOM changes
+  if (S.panelOpen) setDocked(true);
   scan();
 })();
 
