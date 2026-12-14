@@ -569,7 +569,7 @@
     chest: { d: 'M8 1l4 2 4-2 7 5-3 5-2-1v13H6V10l-2 1-3-5z' },   // tunic
     legs: { d: 'M3.5 1h7l-.3 8.5 1 2-1.2 10.5H5L4 11.5l.5-2zM20.5 1h-7l.3 8.5-1 2 1.2 10.5H19l1-10.5-.5-2z' },   // pair of greaves
     feet: { d: 'M1 3.5h5.5v10l4 2.3c.8.5 1.2 1.2 1.2 2.1V22.5H1zM12.3 1.5h5.5v10l4 2.3c.8.5 1.2 1.2 1.2 2.1V20.5H12.3z' },   // pair of boots
-    waist: { d: 'M12 6c6.4 0 11 2.7 11 6s-4.6 6-11 6S1 15.3 1 12s4.6-6 11-6zM12 9c-5 0-8 1.4-8 3s3 3 8 3 8-1.4 8-3-3-3-8-3zM8.5 13h7v7h-7zM10.5 15v3h3v-3z' },   // belt loop + buckle
+    waist: { d: 'M12 5.5c6.1 0 11 2.9 11 6.5s-4.9 6.5-11 6.5S1 15.6 1 12s4.9-6.5 11-6.5zM12 7.2c-5 0-9 1.7-9 3.8s4 3.8 9 3.8 9-1.7 9-3.8-4-3.8-9-3.8zM4.6 12.6h5.4v6.6H4.6zM6 14v3.8h2.6V14zM6.9 14h.8v3.8h-.8zM5.4 16.2L.4 20l1.1 1.6 5.1-3.2z', t: 'rotate(-20 12 12)' },   // angled belt loop, buckle + hanging tail
     sword: { d: 'M10.3 2.2L12 .2l1.7 2 .3 12.8h-4.3zM6 15h12v2.2H6zM11 17.2h2v4.3h-2zM12 21a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2z', t: 'rotate(45 12 12)' },   // 1H weapon
     twohand: { d: 'M11.2 2.5h1.6V25.5h-1.6zM12.8 3.2c4.2 0 7.4 2.6 7.4 5.8s-3.2 5.8-7.4 5.8c1.6-1.7 2.4-3.7 2.4-5.8s-.8-4.1-2.4-5.8zM11.2 7.3L7.4 9l3.8 1.7zM12 -1.2l1.3 3.8h-2.6z', t: 'rotate(45 12 12)' },   // 2H polearm
     claw: { d: 'M3.5 2.5c3.2 2.2 4.6 6 4.8 10.5H5.6C5.5 9 4.8 5.8 3.5 2.5zM10.5 1c2 3.4 2.6 7.6 2.5 12h-2.7c.1-4.4 0-8.4.2-12zM19.5 2.5c-1.5 3.6-2.4 7-2.5 10.5h-2.6c.4-4.5 1.9-8 5.1-10.5zM3.5 13.5h17v3.5c0 3.3-3.5 5.5-8.5 5.5s-8.5-2.2-8.5-5.5z' },   // hand-to-hand
@@ -612,8 +612,10 @@
   const SHAPE_FILL = '#b9c3cf';
   function shapeSvg(icon) {
     const ic = SLOT_ICONS[icon] || SLOT_ICONS.other;
+    // Outline drawn underneath and the fill on top, so overlapping parts merge into one clean silhouette.
+    const a = `d="${ic.d}"${ic.rule ? ` fill-rule="${ic.rule}"` : ''}${ic.t ? ` transform="${ic.t}"` : ''}`;
     return `<svg viewBox="-2 -2 28 28" width="100%" height="100%" aria-hidden="true" style="display:block">` +
-      `<path d="${ic.d}" fill="${SHAPE_FILL}"${ic.rule ? ` fill-rule="${ic.rule}"` : ''}${ic.t ? ` transform="${ic.t}"` : ''} stroke="#0b0e12" stroke-width="1" stroke-linejoin="round"/></svg>`;
+      `<path ${a} fill="#0b0e12" stroke="#0b0e12" stroke-width="2" stroke-linejoin="round"/><path ${a} fill="${SHAPE_FILL}"/></svg>`;
   }
   function badgeSvg(icon, state, text, size) {
     const ic = SLOT_ICONS[icon] || SLOT_ICONS.other;
