@@ -560,7 +560,7 @@
     ear:    { d: 'M12 0a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM12 7c5 5 8 9 8 11.5a8 8 0 0 1-16 0C4 16 7 12 12 7z', ty: 17 },
     neck:   { d: 'M2 0h4c0 5 3 7 6 7s6-2 6-7h4c0 6-3 10-7 11l6 6-9 7-9-7 6-6C5 10 2 6 2 0z', ty: 18 },
     shoulders: { d: 'M1 13C1 7 6 4 12 4s11 3 11 9v5h-6v-4H7v4H1z', ty: 11 },
-    arms:   { d: 'M4 2h16l-3 20H7z', ty: 12 },
+    arms:   { d: 'M6.5 1.5h11l1 3-1.2 1.3.9 12.7 1.3 2.2-1 2H6.5l-1-2 1.3-2.2.9-12.7-1.2-1.3zM8.6 8.2h6.8v1.6H8.6zM8.3 14.2h7.4v1.6H8.3z', ty: 12, rule: 'evenodd' },
     back:   { d: 'M8 1h8l2 3c3 6 4 12 5 18H1C2 16 3 10 6 4z', ty: 14 },
     wrist:  { d: 'M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z', ty: 12 },
     hands:  { d: 'M6 23V10C6 5 8 2 12 2s6 3 6 7v4l3-3a1.6 1.6 0 0 1 2.3 2.2L18 18v5z', ty: 13 },
@@ -568,7 +568,7 @@
     chest:  { d: 'M8 1l4 2 4-2 7 5-3 5-2-1v13H6V10l-2 1-3-5z', ty: 13 },
     legs:   { d: 'M4 1h16l1 22h-7l-2-13-2 13H3z', ty: 8 },
     feet:   { d: 'M4 1h9v10l7 3c2 1 3 3 3 5v4H4z', ty: 16 },
-    waist:  { d: 'M1 8h22v8H1zM8 5h8v14H8z', ty: 12 },
+    waist:  { d: 'M1 10.2h22v3.6H1zM8 6.5h8v11H8zM10.2 8.7h3.6v6.6h-3.6z', ty: 12, rule: 'evenodd' },
     sword:  { d: 'M9 0h6l1 13h5v4h-6v3h2v4H7v-4h2v-3H3v-4h5z', ty: 8 },
     shield: { d: 'M12 1l10 4v6c0 6-4 10-10 12C6 21 2 17 2 11V5z', ty: 11 },
     bow:    { d: 'M2 1h3v22H2zM4 0c12 2 19 10 19 24h-5C18 12 13 6 4 5z', ty: 13 },
@@ -576,7 +576,7 @@
     charm:  { d: 'M6 3h12l5 6-11 14L1 9z', ty: 10 },
     power:  { d: 'M15 0L3 14h8l-3 10 13-15h-8z', ty: 12 },
     ammo:   { d: 'M1 23l2-6 12-12-2-2h9v9l-2-2L8 22z', ty: 12 },
-    spell:  { d: 'M6 2h12a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3z', ty: 12 },
+    spell:  { d: 'M4.5 1h15a2.75 2.75 0 0 1 0 5.5h-15a2.75 2.75 0 0 1 0-5.5zM6 6.5h12v11H6zM4.5 17.5h15a2.75 2.75 0 0 1 0 5.5h-15a2.75 2.75 0 0 1 0-5.5zM8.2 9.4h7.6v1.3H8.2zM8.2 12.6h5.6v1.3H8.2z', ty: 12, rule: 'evenodd' },
     other:  { d: 'M12 1a11 11 0 1 1 0 22 11 11 0 0 1 0-22z', ty: 12 },
   };
   const STATE_FILL = { good: '#2f9e52', ok: '#c9a227', meh: '#6b7785', no: '#b04040', ignored: '#56606c', unknown: '#56606c', pending: '#3a4452', idle: '#3a4452' };
@@ -608,7 +608,7 @@
   function shapeSvg(icon) {
     const ic = SLOT_ICONS[icon] || SLOT_ICONS.other;
     return `<svg viewBox="-2 -2 28 28" width="100%" height="100%" aria-hidden="true" style="display:block">` +
-      `<path d="${ic.d}" fill="${SHAPE_FILL}" stroke="#0b0e12" stroke-width="1" stroke-linejoin="round"/></svg>`;
+      `<path d="${ic.d}" fill="${SHAPE_FILL}"${ic.rule ? ` fill-rule="${ic.rule}"` : ''} stroke="#0b0e12" stroke-width="1" stroke-linejoin="round"/></svg>`;
   }
   function badgeSvg(icon, state, text, size) {
     const ic = SLOT_ICONS[icon] || SLOT_ICONS.other;
