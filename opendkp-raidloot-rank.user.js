@@ -301,6 +301,7 @@
     #odr-panel input,#odr-panel select{height:auto!important;font:inherit!important;margin:0!important;width:auto}
     #odr-panel .odr-search input{flex:1!important}
     .odr-who{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 10px 0}
+    #odr-panel .odr-who label{display:inline-flex!important;gap:4px;align-items:center;margin:0!important;font-weight:normal!important;color:#9aa6b2;width:auto!important}
     .odr-who select{background:#0f1318;color:#e3e7ec;border:1px solid #3a4452;border-radius:5px;padding:3px}
     #odr-panel .odr-savebtn{background:#8a6d12;color:#fff;border:0;border-radius:5px;padding:3px 8px;cursor:pointer}
     .odr-who select.odr-attn{border-color:#f0c36b!important;box-shadow:0 0 0 1px #f0c36b}
