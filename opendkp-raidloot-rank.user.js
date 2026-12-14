@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OpenDKP → RaidLoot item rank
 // @namespace    purce.eq
-// @version      1.7.5
+// @version      1.8.0
 // @description  From an OpenDKP auction (or any item name), show the item's RaidLoot stats and where it ranks for your classes, slot and expansion.
 // @match        https://*.opendkp.com/*
 // @grant        GM_xmlhttpRequest
@@ -576,6 +576,7 @@
     power: { d: 'M12 1a11 11 0 1 1 0 22a11 11 0 1 1 0-22zM13.8 4.8L6.6 13.2h4.8l-1.8 6 7.8-9h-4.8z', rule: 'evenodd' },   // power source orb
     ammo: { d: 'M6.5 10h11l-1.4 13H7.9zM6 9h12v2.2H6zM8.2 4.2h1.6V9H8.2zM11.2 3.2h1.6V9h-1.6zM14.2 4.2h1.6V9h-1.6zM9 .8l1.7 2.3L9 5.6 7.3 3.1zM12 -.2l1.7 2.3L12 4.6 10.3 2.1zM15 .8l1.7 2.3L15 5.6 13.3 3.1z', t: 'rotate(18 12 12)' },   // quiver of arrows
     spell: { d: 'M4.5 2h15a1.8 1.8 0 0 1 0 3.6h-15a1.8 1.8 0 0 1 0-3.6zM6 5.6h12v12.8H6zM4.5 18.4h15a1.8 1.8 0 0 1 0 3.6h-15a1.8 1.8 0 0 1 0-3.6zM8.2 8.6h7.6v1.3H8.2zM8.2 11.6h7.6v1.3H8.2zM8.2 14.6h5v1.3h-5z', rule: 'evenodd' },   // spell scroll
+    bag: { d: 'M9 1.5h6l-1.6 3.6c4.6 1.6 7.6 5.6 7.6 10.2 0 4.6-3.6 7.2-9 7.2s-9-2.6-9-7.2c0-4.6 3-8.6 7.6-10.2zM8.4 4.6h7.2v1.8H8.4z' },   // container / bag
     other: { d: 'M12 1a11 11 0 1 1 0 22 11 11 0 0 1 0-22z' },   // other
   };
   const STATE_FILL = { good: '#2f9e52', ok: '#c9a227', meh: '#6b7785', no: '#b04040', ignored: '#56606c', unknown: '#56606c', pending: '#3a4452', idle: '#3a4452' };
@@ -636,7 +637,10 @@
 
   // HoT spell fragments: Minor..Glowing = level 86..90; Nebulous = Rank II, Tangible = Rank III.
   const DREAM_LEVELS = { minor: 86, lesser: 87, median: 88, greater: 89, glowing: 90 };
+  // Containers (crates, boxes, bags…) aren't ranked gear, so they never need a RaidLoot lookup.
+  const CONTAINER_RE = /\b(crate|box|coffer|rucksack|satchel|backpack|sack|bag|pouch|pack)\b/i;
   function localKind(name) {
+    if (CONTAINER_RE.test(name)) return { type: 'container' };
     if (/\bDream Fragment$/i.test(name)) {
       const m = String(name).match(/^(Minor|Lesser|Median|Greater|Glowing)\s+(Nebulous|Tangible)\s+Dream Fragment$/i);
       return m ? { type: 'dream', level: DREAM_LEVELS[m[1].toLowerCase()], rank: /tangible/i.test(m[2]) ? 3 : 2 } : { type: 'dream' };
@@ -665,6 +669,7 @@
   function localSummary(name) {
     const k = localKind(name);
     if (!k) return null;
+    if (k.type === 'container') return { state: 'ignored', icon: 'bag', num: '', label: 'container', cls: 'Container / bag, not ranked' };
     if (k.type === 'dream') {
       return k.level
         ? { state: 'ignored', icon: 'spell', num: `L${k.level}`, label: `L${k.level} Rk${k.rank}`, cls: `Level ${k.level} Rank ${k.rank === 3 ? 'III' : 'II'} spell hand-in` }
@@ -674,6 +679,9 @@
   }
 
   function localCardHtml(name, k) {
+    if (k.type === 'container') {
+      return `<div class="odr-card"><div class="odr-title">${esc(name)}</div><div class="odr-muted">Container or bag, not ranked gear. Not looked up on RaidLoot.</div></div>`;
+    }
     if (k.type === 'dream') {
       const what = k.level ? `Hand in for a level ${k.level} Rank ${k.rank === 3 ? 'III' : 'II'} spell of your choice.` : 'Spell hand-in item.';
       return `<div class="odr-card"><div class="odr-title">${esc(name)}</div><div class="odr-muted">${what} Not looked up on RaidLoot.</div></div>`;
@@ -737,24 +745,52 @@
     return { state: best.idx < 3 ? 'good' : best.idx < 10 ? 'ok' : 'meh', icon, img, num: String(best.idx + 1), label: '#' + (best.idx + 1) + t, cls: tip(best.cls + ' rank #' + (best.idx + 1)) };
   }
 
-  // Background checks, two at a time, so a loot dump doesn't hammer RaidLoot.
+  // Summaries are remembered across page loads (3 days), per class / sort / expansion, so a reload
+  // or the next raid night shows known items instantly and only new ones go to RaidLoot.
+  const PCACHE_TTL = 3 * 24 * 3600 * 1000, PCACHE_MAX = 600;
+  let pcache = {};
+  try { pcache = JSON.parse(GM_getValue('sumcache', '{}')) || {}; } catch (e) { pcache = {}; }
+  const pkey = (name) => [norm(name), activeClass(), activeOrder(), activeWeaponOrder(), S.era, S.prestige, S.matchWeaponType ? 1 : 0].join('|');
+  function pcacheGet(name) {
+    const e = pcache[pkey(name)];
+    return e && Date.now() - e.t < PCACHE_TTL ? e.s : null;
+  }
+  let pcacheTimer = null;
+  function pcachePut(name, sum) {
+    if (!sum || sum.state === 'pending' || sum.state === 'unknown') return;
+    pcache[pkey(name)] = { t: Date.now(), s: sum };
+    clearTimeout(pcacheTimer);
+    pcacheTimer = setTimeout(() => {
+      const now = Date.now();
+      const keys = Object.keys(pcache).filter((k) => now - pcache[k].t < PCACHE_TTL).sort((a, b) => pcache[b].t - pcache[a].t);
+      const kept = {}; keys.slice(0, PCACHE_MAX).forEach((k) => { kept[k] = pcache[k]; });
+      pcache = kept;
+      GM_setValue('sumcache', JSON.stringify(pcache));
+    }, 1000);
+  }
+
+  // Background checks, two at a time with a short pause between, so a loot dump doesn't hammer RaidLoot.
   const bgQueue = [];
   let bgActive = 0;
-  function bgCheck(name) {
+  function bgCheck(name, start = true) {
     const key = norm(name);
     if (summaries.has(key)) return;
+    const remembered = pcacheGet(name);
+    if (remembered) { summaries.set(key, remembered); return; }   // known from an earlier visit: no request
     summaries.set(key, { state: 'pending', label: '…' });
     bgQueue.push(name);
-    pumpBg();
+    bgQueue.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));   // same order as the list
+    if (start) pumpBg();
   }
+  const BG_PAUSE = 400; // ms between lookups
   function pumpBg() {
     while (bgActive < 2 && bgQueue.length) {
       const name = bgQueue.shift();
       bgActive++;
       evaluate(name)
-        .then((ev) => summaries.set(norm(name), summarize(ev)))
+        .then((ev) => { const sum = summarize(ev); summaries.set(norm(name), sum); pcachePut(name, sum); })
         .catch(() => summaries.set(norm(name), { state: 'unknown', label: '?' }))
-        .finally(() => { bgActive--; renderAuctions(); pumpBg(); });
+        .finally(() => { renderAuctions(); setTimeout(() => { bgActive--; pumpBg(); }, BG_PAUSE); });
     }
   }
 
@@ -777,6 +813,7 @@
       const ev = await evaluate(name);
       if (my !== seq) return;
       summaries.set(norm(name), summarize(ev));
+      pcachePut(name, summaries.get(norm(name)));
       renderAuctions();
       if (!ev.items.length) {
         body.innerHTML = `<div class="odr-warn">No exact match for “${esc(name)}”.</div>` +
@@ -794,7 +831,8 @@
     evals.clear();
     summaries.clear();
     bgQueue.length = 0;
-    currentAuctions.forEach((n) => { if (S.autoAuctions && !localKind(n)) bgCheck(n); });
+    currentAuctions.forEach((n) => { if (S.autoAuctions && !localKind(n)) bgCheck(n, false); });
+    pumpBg();
     renderAuctions();
   }
 
@@ -864,7 +902,7 @@
     });
 
     // Toggle button: who you're bidding as, and how many open auctions that class can use.
-    const relevant = sorted.filter((n) => !(localKind(n) && localKind(n).type === 'dream'));
+    const relevant = sorted.filter((n) => { const k = localKind(n); return !(k && (k.type === 'dream' || k.type === 'container')); });
     const usable = relevant.map(summaryOf).filter((s) => s && !['pending', 'no', 'unknown', 'ignored'].includes(s.state)).length;
     const who = (S.activeChar ? S.activeChar + ' ' : '') + '(' + CLASSES[activeClass()] + ')';
     const t = `⚖ ${who}` + (relevant.length ? ` · ${usable}/${relevant.length} usable` : '');
@@ -916,15 +954,17 @@
       tabList.push({ tab, name });
       addBtn(tab, () => auctionName(tab), '…');
       if (!tab.classList.contains('odr-tabhost')) tab.classList.add('odr-tabhost');   // badge sits to the right of bar + name
-      if (S.autoAuctions && !localKind(name)) {   // Remnants and Dream Fragments need no lookup
-        bgCheck(name);
-        // Show the first auction's details automatically if the panel isn't already showing something.
-        if (!shownAutoFirst && !lastName) { shownAutoFirst = true; lookup(name); }
-      }
     });
     currentAuctions = current;
     auctionTabs = tabList;
+    // Classify first: Remnants, Dream Fragments, containers and remembered items are shown straight away
+    // (renderAuctions draws them); only the rest is queued for RaidLoot, A–Z.
     renderAuctions();
+    if (S.autoAuctions) {
+      current.filter((n) => !localKind(n)).forEach((n) => bgCheck(n, false));   // queue everything, then start
+      renderAuctions();
+      pumpBg();
+    }
 
     // 2) Any table with an "Item Name" column (Bidding Results, Items, character loot)
     document.querySelectorAll('table').forEach((t) => {

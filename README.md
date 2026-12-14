@@ -19,7 +19,8 @@ no tracking. You can read all of it before you install it.
 - Follows OpenDKP's *Character* dropdown so rankings use the class of the character you're bidding as.
   It learns each of **your** characters' classes when you open their OpenDKP character page (or you pick
   it in the panel). Names and classes are saved only in your browser.
-- Saves your panel settings (character classes, sort order per class, expansion) in the browser's local storage.
+- Saves your panel settings (character classes, sort order per class, expansion) and the last 3 days of item
+  verdicts (rank / can't use, per class) in the browser's local storage, so reloads don't re-query RaidLoot.
 
 **Doesn't**
 - Read or send your OpenDKP login, cookies, DKP, characters or bids. It never talks to the OpenDKP server.
@@ -81,9 +82,9 @@ Edit `opendkp-raidloot-rank.user.js` (it's both the userscript and the add-on's 
 `@version`, run `./build.sh`. Settings are in the panel's ⚙ menu.
 
 ## Being polite to RaidLoot
-Lookups happen only for items open in an auction or that you click, at most two at a time,
-and are cached for the page session. Remnants and Dream Fragments are handled locally with
-no requests.
+Lookups happen only for items open in an auction or that you click, at most two at a time with a
+pause between, and verdicts are remembered for 3 days. Remnants, Dream Fragments and containers
+(crates, boxes, bags) are handled locally with no requests.
 
 ## Files
 ```
