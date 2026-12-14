@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OpenDKP → RaidLoot item rank
 // @namespace    purce.eq
-// @version      1.7.1
+// @version      1.7.2
 // @description  From an OpenDKP auction (or any item name), show the item's RaidLoot stats and where it ranks for your classes, slot and expansion.
 // @match        https://*.opendkp.com/*
 // @grant        GM_xmlhttpRequest
@@ -570,12 +570,12 @@
     twohand: { d: 'M11.2 2.5h1.6V25.5h-1.6zM12.8 3.2c4.2 0 7.4 2.6 7.4 5.8s-3.2 5.8-7.4 5.8c1.6-1.7 2.4-3.7 2.4-5.8s-.8-4.1-2.4-5.8zM11.2 7.3L7.4 9l3.8 1.7zM12 -1.2l1.3 3.8h-2.6z', t: 'rotate(45 12 12)' },   // 2H polearm
     claw: { d: 'M3.5 2.5c3.2 2.2 4.6 6 4.8 10.5H5.6C5.5 9 4.8 5.8 3.5 2.5zM10.5 1c2 3.4 2.6 7.6 2.5 12h-2.7c.1-4.4 0-8.4.2-12zM19.5 2.5c-1.5 3.6-2.4 7-2.5 10.5h-2.6c.4-4.5 1.9-8 5.1-10.5zM3.5 13.5h17v3.5c0 3.3-3.5 5.5-8.5 5.5s-8.5-2.2-8.5-5.5z' },   // hand-to-hand
     shield: { d: 'M12 1a11 11 0 1 1 0 22a11 11 0 1 1 0-22zM12 3.3a8.7 8.7 0 1 0 0 17.4a8.7 8.7 0 1 0 0-17.4zM12 4.5a7.5 7.5 0 1 1 0 15a7.5 7.5 0 1 1 0-15z' },   // round targe
-    bow: { d: 'M5 1c6.3 2 9.3 6.5 9.3 11S11.3 21 5 23v-2.7c4.5-1.7 6.6-5 6.6-8.3S9.5 5.4 5 3.7zM5 3.4h1.1v17.2H5zM11.1 9.5h3.4v5h-3.4z', t: 'rotate(45 12 12)' },   // bow
+    bow: { d: 'M5 1c6.3 2 9.3 6.5 9.3 11S11.3 21 5 23v-2.7c4.5-1.7 6.6-5 6.6-8.3S9.5 5.4 5 3.7zM5 3.4h1.1v17.2H5zM11.1 9.5h3.4v5h-3.4z', t: 'rotate(45 12 12) translate(2.7 0)' },   // bow
     wand: { d: 'M12 1a8 8 0 1 1 0 16 8 8 0 0 1 0-16zM7 18.5h10l1.8 4.5H5.2z' },   // range item: orb on stand
     charm: { d: 'M6 3h12l5 6-11 14L1 9zM6.8 9h10.4L12 16z', rule: 'evenodd' },   // charm gem
     power: { d: 'M12 1a11 11 0 1 1 0 22a11 11 0 1 1 0-22zM13.8 4.8L6.6 13.2h4.8l-1.8 6 7.8-9h-4.8z', rule: 'evenodd' },   // power source orb
     ammo: { d: 'M6.5 10h11l-1.4 13H7.9zM6 9h12v2.2H6zM8.2 4.2h1.6V9H8.2zM11.2 3.2h1.6V9h-1.6zM14.2 4.2h1.6V9h-1.6zM9 .8l1.7 2.3L9 5.6 7.3 3.1zM12 -.2l1.7 2.3L12 4.6 10.3 2.1zM15 .8l1.7 2.3L15 5.6 13.3 3.1z', t: 'rotate(18 12 12)' },   // quiver of arrows
-    spell: { d: 'M4.5 1h15a2.75 2.75 0 0 1 0 5.5h-15a2.75 2.75 0 0 1 0-5.5zM6 6.5h12v11H6zM4.5 17.5h15a2.75 2.75 0 0 1 0 5.5h-15a2.75 2.75 0 0 1 0-5.5zM8.2 9.4h7.6v1.3H8.2zM8.2 12.6h5.6v1.3H8.2z', rule: 'evenodd' },   // spell scroll
+    spell: { d: 'M4.5 2h15a1.8 1.8 0 0 1 0 3.6h-15a1.8 1.8 0 0 1 0-3.6zM6 5.6h12v12.8H6zM4.5 18.4h15a1.8 1.8 0 0 1 0 3.6h-15a1.8 1.8 0 0 1 0-3.6zM8.2 8.6h7.6v1.3H8.2zM8.2 11.6h7.6v1.3H8.2zM8.2 14.6h5v1.3h-5z', rule: 'evenodd' },   // spell scroll
     other: { d: 'M12 1a11 11 0 1 1 0 22 11 11 0 0 1 0-22z' },   // other
   };
   const STATE_FILL = { good: '#2f9e52', ok: '#c9a227', meh: '#6b7785', no: '#b04040', ignored: '#56606c', unknown: '#56606c', pending: '#3a4452', idle: '#3a4452' };
