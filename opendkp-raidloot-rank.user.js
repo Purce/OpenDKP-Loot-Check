@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OpenDKP → RaidLoot item rank
 // @namespace    purce.eq
-// @version      1.6.2
+// @version      1.6.3
 // @description  From an OpenDKP auction (or any item name), show the item's RaidLoot stats and where it ranks for your classes, slot and expansion.
 // @match        https://*.opendkp.com/*
 // @grant        GM_xmlhttpRequest
@@ -314,6 +314,8 @@
     .odr-ib b{z-index:1;position:absolute;right:-3px;bottom:-4px;font:800 12px/1 system-ui,sans-serif;color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 0 3px #000,1px 1px 0 #000}
     .odr-ib-no b{color:#ff8a80}
     .odr-ib-ignored{border-color:#56606c}
+    .odr-tabhost{position:relative!important;padding-right:42px!important}
+    .odr-tabhost > .odr-btn.odr-badgebtn{position:absolute;right:6px;top:50%;transform:translateY(-50%);margin:0}
     .odr-mini{display:inline-block;vertical-align:-2px;margin-right:4px;line-height:0}
 
     .odr-btn{display:inline-block;margin-left:4px;cursor:pointer;font-size:12px;opacity:.75;user-select:none}
@@ -906,6 +908,7 @@
       current.push(name);
       tabList.push({ tab, name });
       addBtn(tab, () => auctionName(tab), '…');
+      if (!tab.classList.contains('odr-tabhost')) tab.classList.add('odr-tabhost');   // badge sits to the right of bar + name
       if (S.autoAuctions && !localKind(name)) {   // Remnants and Dream Fragments need no lookup
         bgCheck(name);
         // Show the first auction's details automatically if the panel isn't already showing something.
