@@ -273,6 +273,8 @@
     .odr-btn.odr-c-good{color:#2f9e52;font-weight:700}.odr-btn.odr-c-ok{color:#b08d1e;font-weight:700}.odr-btn.odr-c-no{color:#c0504d}
     .odr-chip{background:#26303b;border:1px solid #3a4452;border-radius:12px;padding:2px 9px;cursor:pointer;font-size:12px}
     .odr-chip:hover{background:#33404e}
+    .odr-chip.odr-sel{background:#2d6cdf;border-color:#7fb3ff;color:#fff;opacity:1}.odr-chip.odr-sel b{color:#fff}
+    .odr-btn.odr-badgebtn.odr-selbadge{outline:2px solid #7fb3ff;outline-offset:1px}
     .odr-body{overflow:auto;padding:4px 10px 12px;flex:1}
     .odr-set{padding:8px 10px;border-bottom:1px solid #3a4452;display:none;gap:6px;flex-direction:column}
     .odr-set.open{display:flex}
@@ -402,6 +404,7 @@
     panel.classList.toggle('open', docked);
     toggle.classList.toggle('docked', docked);
     if (docked) shiftFixedBars(w);
+    if (typeof renderAuctions === 'function' && auctionTabs) renderAuctions();
   }
   function setDocked(on) {
     if (docked === on) return;
@@ -664,6 +667,10 @@
     lastName = name;
     openPanel();
     input.value = name;
+    renderAuctions();                                   // highlight it in the list + on its tab badge
+    const selChip = chips.querySelector('.odr-sel');
+    if (selChip && selChip.scrollIntoView) selChip.scrollIntoView({ block: "nearest" });
+    body.scrollTop = 0;
     const my = ++seq;
     const local = localKind(name);
     if (local) { body.innerHTML = localCardHtml(name, local); return; }
@@ -700,7 +707,9 @@
     b.className = 'odr-btn';
     b.title = 'Check on RaidLoot';
     b.textContent = text;
-    b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); lookup(getName()); });
+    const swallow = (e) => { e.preventDefault(); e.stopPropagation(); };
+    ['pointerdown', 'mousedown', 'mouseup'].forEach((t) => b.addEventListener(t, swallow));
+    b.addEventListener('click', (e) => { swallow(e); lookup(getName()); });
     host.appendChild(b);
   }
   const textWithout = (el, sel) => {
@@ -726,7 +735,8 @@
     const html = sorted.map((n) => {
       const s = summaryOf(n) || { state: 'idle', label: '' };
       if (S.hideUnusable && (s.state === 'no' || s.state === 'ignored')) { hidden++; return ''; }
-      return `<span class="odr-chip odr-c-${s.state}" data-name="${esc(n)}" title="${esc(s.cls || '')}">${esc(n)}${s.label ? ` <b>${esc(s.label)}</b>` : ''}</span>`;
+      const sel = norm(n) === norm(lastName) ? ' odr-sel' : '';
+      return `<span class="odr-chip odr-c-${s.state}${sel}" data-name="${esc(n)}" title="${esc(s.cls || '')}">${esc(n)}${s.label ? ` <b>${esc(s.label)}</b>` : ''}</span>`;
     }).join('');
     const out = sorted.length
       ? `<div class="odr-muted odr-chiphead">Open auctions (${sorted.length}, A–Z)${hidden ? ` · ${hidden} hidden` : ''}</div>${html}`
@@ -742,7 +752,7 @@
       const s = summaryOf(name);
       const txt = s ? (s.num || s.label || '…') : '🔍';
       if (b.textContent !== txt) b.textContent = txt;
-      const cls = 'odr-btn odr-badgebtn' + (s ? ' odr-c-' + s.state : '');
+      const cls = 'odr-btn odr-badgebtn' + (s ? ' odr-c-' + s.state : '') + (docked && norm(name) === norm(lastName) ? ' odr-selbadge' : '');
       if (b.className !== cls) b.className = cls;
       const tip = (s && s.cls) || 'Check on RaidLoot';
       if (b.title !== tip) b.title = tip;
