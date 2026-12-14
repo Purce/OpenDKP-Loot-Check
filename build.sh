@@ -23,6 +23,7 @@ sed -e "s/\"version\": \"[^\"]*\"/\"version\": \"$VER\"/" \
 # Fixed timestamps + sorted file list + no extra attributes => deterministic zip.
 find src -type f -exec touch -t 202001010000 {} +
 rm -f OpenDKP-Loot-Check.xpi
-(cd src && find . -type f | sed 's|^\./||' | sort | zip -q -X -D -@ ../OpenDKP-Loot-Check.xpi)
+# Only the add-on's own files go in (never stray files such as web-ext's .amo-upload-uuid).
+(cd src && { echo manifest.json; echo background.js; echo content.js; find icons -type f -name '*.png'; } | sort | zip -q -X -D -@ ../OpenDKP-Loot-Check.xpi)
 echo "Built OpenDKP-Loot-Check.xpi  version $VER  id $ID"
 if command -v sha256sum >/dev/null; then sha256sum OpenDKP-Loot-Check.xpi; else shasum -a 256 OpenDKP-Loot-Check.xpi; fi
