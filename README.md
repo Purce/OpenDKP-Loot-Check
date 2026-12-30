@@ -19,6 +19,12 @@ no tracking. You can read all of it before you install it.
 - Follows OpenDKP's *Character* dropdown so rankings use the class of the character you're bidding as.
   It learns each of **your** characters' classes when you open their OpenDKP character page (or you pick
   it in the panel). Names and classes are saved only in your browser.
+- Ranks an item that fits several slots (e.g. Ear and Fingers) in each slot; the badge shows the best one.
+- Finds items RaidLoot spells slightly differently ("Mask of Judgment" / "Mask of Judgement"), marked **≈** with the
+  matched name in the tooltip and panel.
+- Keeps characters, classes, sorts and era **separately for each OpenDKP site** (`<guild>.opendkp.com`), so you can
+  raid with the same character name on two servers in different eras. On a guild's site for the first time, pick the
+  **Era** (and class) at the top of the panel, or click **Save** if they're already right.
 - Saves your panel settings (character classes, sort order per class, expansion) and the last 3 days of item
   verdicts (rank / can't use, per class) in the browser's local storage, so reloads don't re-query RaidLoot.
 

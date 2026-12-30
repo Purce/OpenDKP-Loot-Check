@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OpenDKP → RaidLoot item rank
 // @namespace    purce.eq
-// @version      1.9.1
+// @version      1.10.1
 // @description  From an OpenDKP auction (or any item name), show the item's RaidLoot stats and where it ranks for your classes, slot and expansion.
 // @match        https://*.opendkp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,8 +25,12 @@
     Ranger: 'RNG', Rogue: 'ROG', ShadowKnight: 'SHD', Shaman: 'SHM', Warrior: 'WAR', Wizard: 'WIZ',
   };
   const ERAS = ['TOB', 'LS', 'NoS', 'ToL', 'CoV', 'ToV', 'TBL', 'RoS', 'EoK', 'TBM', 'TDS', 'CoF', 'RoF', 'VoA',
-    'HoT', 'UF', 'SoD', 'SoF', 'TBS', 'TSS', 'PoR', 'DoD', 'DoN', 'OoW', 'GoD', 'LDoN', 'PoP', 'SoL', 'SoV'];
+    'HoT', 'UF', 'SoD', 'SoF', 'TBS', 'TSS', 'PoR', 'DoD', 'DoN', 'OoW', 'GoD', 'LDoN', 'PoP', 'SoL', 'SoV', 'RoK'];
   const ORDERS = ["HP","AC","Mana","End","1AC=15HP","1AC=10HP","1AC=5HP","1HDex=4AC=40HP","1HAgi=4AC=40HP","Regen","ManaRegen","EndRegen","Haste","Purity","Luck","Heroics","HSta","HStr","HAgi","HDex","HInt","HWis","HCha","Sta","Str","Agi","Dex","Int","Wis","Cha","Resists","Corrupt","ExtraDmg","SkillMod","Attack","Clairvoyance","HealAmt","SpellDmg","WeaponRatio","WeaponDamage","WeaponDelay","WeaponRange","BackstabDmg","Proc: Slow","Proc: Snare","Proc: Debuff","Proc: Rune","Proc: Stun","Proc: Lifetap","Proc: Heal","Proc: Recourse","Proc: Damage","Proc: Summon Pet","Worn: Skill Proc Slow","Worn: Skill Proc Cripple","Worn: Other","Worn: Critical Hit","Worn: Sharpshooting","Worn: Double Attack","Worn: Parry / Block","Worn: Dodge","Worn: Aggro Multiplier","Click: Any","Focus: Other","Focus: Increase Damage","Focus: Increase Healing","Focus: Increase Duration","Focus: Decrease Mana Cost","Focus: Increase Haste","Focus: Increase Pet Power","Bard: All"];
+
+  const SLOTS = ['Ammo', 'Arms', 'Back', 'Charm', 'Chest', 'Ear', 'Face', 'Feet', 'Fingers', 'Hands', 'Head', 'Legs', 'Neck',
+    'PowerSource', 'Primary', 'Range', 'Secondary', 'Shoulders', 'Waist', 'Wrist'];   // RaidLoot's slot filter values
+  const DUAL_WIELD = ['Warrior', 'Monk', 'Rogue', 'Ranger', 'Bard', 'Beastlord', 'Berserker'];
 
   const PAGE_SIZE = 50;  // RaidLoot results per page
   const MAX_PAGES = 4;   // look at most 200 items deep
@@ -47,22 +51,35 @@
   };
 
   // ---------------------------------------------------------------- settings
-  function loadSettings() {
-    try { return Object.assign({}, DEFAULTS, JSON.parse(GM_getValue('settings', '{}'))); }
-    catch (e) { return JSON.parse(JSON.stringify(DEFAULTS)); }
-  }
-  let S = loadSettings();
+  // Each guild has its own OpenDKP address (<guild>.opendkp.com) and plays on one server, so everything about
+  // characters and era is kept per site: the same character name on another server is a separate character.
+  // Each site has its own storage key, so two guilds open in two tabs can't overwrite each other.
+  const SITE = location.hostname.toLowerCase();
+  const SITE_NAME = SITE.replace(/\.opendkp\.com$/, '');
+  const SITE_KEYS = ['era', 'eraSet', 'prestige', 'activeChar', 'charClass', 'orders', 'weaponOrders', 'defaultClass'];
+  const readJson = (key) => { try { return JSON.parse(GM_getValue(key, '{}')) || {}; } catch (e) { return {}; } };
+  const shared = Object.assign(JSON.parse(JSON.stringify(DEFAULTS)), readJson('settings'));
   // Migrate the old multi-class list (v1.2 and earlier).
-  if (Array.isArray(S.chars)) {
-    S.chars.forEach((c) => { if (c.cls && c.order && !S.orders[c.cls]) S.orders[c.cls] = c.order; });
-    if (S.chars[0]) S.defaultClass = S.chars[0].cls;
-    delete S.chars;
+  if (Array.isArray(shared.chars)) {
+    shared.chars.forEach((c) => { if (c.cls && c.order && !shared.orders[c.cls]) shared.orders[c.cls] = c.order; });
+    if (shared.chars[0]) shared.defaultClass = shared.chars[0].cls;
+    delete shared.chars;
   }
-  const saveSettings = () => GM_setValue('settings', JSON.stringify(S));
+  // Settings from before v1.10 don't say which site they came from. They stay in 'settings' as the starting
+  // point for every site; the classes in them are only suggestions until saved or learned on this site.
+  const suggestedClass = shared.charClass || {};
+  const S = Object.assign(JSON.parse(JSON.stringify(shared)), { charClass: {}, eraSet: false }, readJson('site:' + SITE));
+  function saveSettings() {
+    const all = {}, site = {};
+    Object.keys(S).forEach((k) => { (SITE_KEYS.includes(k) ? site : all)[k] = S[k]; });
+    SITE_KEYS.forEach((k) => { if (shared[k] !== undefined) all[k] = shared[k]; });
+    GM_setValue('settings', JSON.stringify(all));
+    GM_setValue('site:' + SITE, JSON.stringify(site));
+  }
 
   // ---------------------------------------------------------------- character / class
   const TANKS = ['Warrior', 'Paladin', 'ShadowKnight'];
-  const activeClass = () => S.charClass[S.activeChar] || S.defaultClass;
+  const activeClass = () => S.charClass[S.activeChar] || suggestedClass[S.activeChar] || S.defaultClass;
   const activeOrder = () => S.orders[activeClass()] || (TANKS.includes(activeClass()) ? '1HAgi=4AC=40HP' : 'HP');
   const activeWeaponOrder = () => (S.weaponOrders || {})[activeClass()] || 'WeaponRatio';
   const activeProfile = () => ({ cls: activeClass(), order: activeOrder(), weaponOrder: activeWeaponOrder() });
@@ -80,7 +97,8 @@
   // ---------------------------------------------------------------- helpers
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const norm = (s) => String(s || '').toLowerCase().replace(/[`’‘´]/g, "'").replace(/\s+/g, ' ').trim();
-  const eraSource = () => S.era + ' and older';
+  const eraLabel = (era) => (era === 'RoK' ? 'RoK' : era + ' and older');   // RaidLoot has no "RoK and older"
+  const eraSource = () => eraLabel(S.era);
   // OpenDKP decorates auction names: "Tpain - 55 Xaendar's Brain x 1" -> "Xaendar's Brain"
   const cleanName = (s) => String(s || '').replace(/\s+/g, ' ').trim()
     .replace(/^[A-Za-z]+\s*-\s*\d+\s+/, '')   // "<bidder> - <bid> " prefix
@@ -159,7 +177,7 @@
 
   function parseInfo(row) {
     const det = row.det;
-    const info = { slot: '', type: '', classes: '', level: '', flags: [], stats: '', effects: [], source: row.cells.Source || '' };
+    const info = { slot: '', slots: [], type: '', classes: '', level: '', flags: [], stats: '', effects: [], source: row.cells.Source || '' };
     info.tier = parseTier(info.source);
     if (!det) return info;
     const up = det.querySelector('a[href*="upgrade="]');
@@ -168,7 +186,9 @@
       info.slot = p.get('slot') || '';
       info.type = p.get('type') || '';
     }
-    if (!info.slot) info.slot = (labelVal(det, 'Slot:').split(/[ ,]+/)[0] || '');
+    if (!info.slot) info.slot = labelVal(det, 'Slot:');
+    // "Ear, Fingers" -> ['Ear', 'Fingers']: RaidLoot filters one slot at a time (anything else means every slot).
+    info.slots = SLOTS.filter((x) => info.slot.toLowerCase().split(/[\s,]+/).includes(x.toLowerCase()));
     info.classes = labelVal(det, 'Class:');
     const lvl = [...det.querySelectorAll('label')].map((l) => l.textContent).find((t) => /Required level/.test(t));
     info.level = lvl ? (lvl.match(/\d+/) || [''])[0] : '';
@@ -215,6 +235,58 @@
     return s.split(/[^A-Z]+/).includes(abbr);
   }
 
+  // ---- Close spellings: EQ and RaidLoot sometimes differ by a letter ("Mask of Judgment" / "Mask of Judgement").
+  const wordsOf = (name) => norm(name).replace(/'/g, '').split(/[^a-z0-9]+/).filter(Boolean);
+  function editDistance(a, b) {
+    let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      const row = [i];
+      for (let j = 1; j <= b.length; j++) row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = row;
+    }
+    return prev[b.length];
+  }
+  // Letters of difference, or Infinity if they look like different items. Only longer words may differ, and only
+  // slightly, so "Ring of Fire" / "Ring of Fine" or "... II" / "... III" never count as the same item.
+  function nameDistance(x, y) {
+    const a = wordsOf(x), b = wordsOf(y);
+    if (a.join('') === b.join('')) return 0;               // only spaces, hyphens or apostrophes differ
+    if (a.length !== b.length) return Infinity;
+    let total = 0;
+    for (let i = 0; i < a.length; i++) {
+      if (a[i] === b[i]) continue;
+      const len = Math.min(a[i].length, b[i].length);
+      const d = editDistance(a[i], b[i]);
+      if (/\d/.test(a[i] + b[i]) || a[i][0] !== b[i][0] || d > (len >= 7 ? 2 : len >= 5 ? 1 : 0)) return Infinity;
+      total += d;
+    }
+    return total <= 2 ? total : Infinity;
+  }
+  // RaidLoot's name search takes % as a wildcard: try the starts of the longer words, then their ends.
+  async function findClose(name) {
+    const words = wordsOf(name);
+    if (!words.some((w) => w.length >= 5)) return { hits: [], near: [] };
+    const patterns = [(w) => w.slice(0, 4), (w) => w.slice(-4)]
+      .map((cut) => words.map((w) => (w.length >= 5 ? cut(w) : w)).join('%'));
+    const near = [];
+    for (const pattern of patterns) {
+      const path = searchPath({ name: pattern });
+      for (let page = 0; page < MAX_PAGES; page++) {
+        const rows = parseTable(await getDoc(path + (page ? '&page=' + page : ''))).rows;
+        near.push(...rows);
+        if (rows.length < PAGE_SIZE) break;
+      }
+      const scored = near.map((r) => ({ r, d: nameDistance(name, r.name) }));
+      const best = Math.min(...scored.map((x) => x.d));
+      if (best < Infinity) {
+        const hits = scored.filter((x) => x.d === best).map((x) => x.r);
+        // Two different names equally close: don't guess, let the user pick.
+        return new Set(hits.map((r) => norm(r.name))).size === 1 ? { hits, near: [] } : { hits: [], near: hits };
+      }
+    }
+    return { hits: [], near };
+  }
+
   async function findItem(name) {
     let rows = parseTable(await getDoc(searchPath({ name, source: eraSource() }))).rows;
     let exact = rows.filter((r) => norm(r.name) === norm(name));
@@ -223,22 +295,35 @@
       const all = parseTable(await getDoc(searchPath({ name }))).rows;
       exact = all.filter((r) => norm(r.name) === norm(name));
       outOfEra = exact.length > 0;
-      if (!exact.length) rows = rows.length ? rows : all;
+      if (!exact.length) {
+        rows = rows.length ? rows : all;
+        const close = await findClose(name);
+        exact = close.hits.map((r) => Object.assign(r, { askedFor: name }));
+        rows = [...close.near, ...rows].filter((r, i, list) => list.findIndex((o) => o.id === r.id) === i);
+      }
     }
     const seen = new Set();
     exact = exact.filter((r) => !seen.has(r.id) && seen.add(r.id));
     return { exact, partial: exact.length ? [] : rows.slice(0, 12), outOfEra };
   }
 
-  async function rankFor(item, ch) {
+  // One ranking per slot the item fits in.
+  async function ranksFor(item, ch) {
     const info = item.info;
-    const usable = canUse(info.classes, ch.cls);
-    if (usable === false) return { ch, usable: false };
-    if (!info.slot) return { ch, error: 'No equip slot' };
+    if (canUse(info.classes, ch.cls) === false) return [{ ch, usable: false }];
+    let slots = info.slots;
+    // An off-hand ranking for a weapon only matters to classes that dual wield.
+    if (isWeaponType(info.type) && slots.includes('Primary') && !DUAL_WIELD.includes(ch.cls)) slots = slots.filter((x) => x !== 'Secondary');
+    if (!slots.length) return [{ ch, error: 'No equip slot' }];
+    return Promise.all(slots.map((slot) => rankFor(item, ch, slot).catch((e) => ({ ch, slot, error: e.message }))));
+  }
+
+  async function rankFor(item, ch, slot) {
+    const info = item.info;
     const type = S.matchWeaponType && /^(Weapon|Shield)/.test(info.type) ? info.type : '';
     // Weapons rank by their own sort (ratio by default); everything else by the class's gear sort.
     ch = Object.assign({}, ch, { order: isWeaponType(info.type) ? (ch.weaponOrder || 'WeaponRatio') : ch.order });
-    const path = searchPath({ class: ch.cls, slot: info.slot, type, source: eraSource(), prestige: S.prestige, order: ch.order });
+    const path = searchPath({ class: ch.cls, slot, type, source: eraSource(), prestige: S.prestige, order: ch.order });
     // RaidLoot pages 50 results at a time (&page=1 is 51-100). Keep paging until the item turns up.
     const first = parseTable(await getDoc(path));
     const headers = first.headers, rows = first.rows.slice();
@@ -248,7 +333,7 @@
       rows.push(...next);
       more = next.length === PAGE_SIZE;
     }
-    return { ch, usable: true, path, headers, rows, more, idx: rows.findIndex((r) => r.id === item.id), type };
+    return { ch, slot, usable: true, path, headers, rows, more, idx: rows.findIndex((r) => r.id === item.id), type };
   }
 
   // ---------------------------------------------------------------- UI
@@ -363,12 +448,14 @@
     const chars = knownChars();
     const cls = activeClass(), order = activeOrder(), wOrder = activeWeaponOrder();
     const unknown = S.activeChar && !S.charClass[S.activeChar];
+    const unsaved = unknown || !S.eraSet;
     const html = `
       ${chars.length ? `<select data-who="char" title="Follows OpenDKP's Character dropdown">${S.activeChar ? '' : '<option value="">(character)</option>'}${opt(chars, S.activeChar)}</select>` : ''}
       <select data-who="cls" title="Class used for ranking${S.activeChar ? ' — remembered for ' + esc(S.activeChar) : ''}" class="${unknown ? 'odr-attn' : ''}">${opt(Object.keys(CLASSES), cls)}</select>
+      <label title="Expansion this guild's server is on, remembered for ${esc(SITE)}">Era <select data-who="era" class="${S.eraSet ? '' : 'odr-attn'}">${ERAS.map((v) => `<option value="${v}" ${v === S.era ? 'selected' : ''}>${eraLabel(v)}</option>`).join('')}</select></label>
       <label title="Sort for armor and jewelry, remembered per class">Gear <select data-who="order">${opt(ORDERS.includes(order) ? ORDERS : [order, ...ORDERS], order)}</select></label>
       <label title="Sort for weapons, remembered per class">Weapons <select data-who="worder">${opt(ORDERS.includes(wOrder) ? ORDERS : [wOrder, ...ORDERS], wOrder)}</select></label>
-      ${unknown ? `<button data-who="save" class="odr-savebtn" title="Remember this class for ${esc(S.activeChar)}">Save for ${esc(S.activeChar)}</button>` : ''}`;
+      ${unsaved ? `<button data-who="save" class="odr-savebtn" title="Remember this ${unknown ? 'class and ' : ''}era for ${esc(SITE)} only">Save for ${esc(SITE_NAME)}</button>` : ''}`;
     if (whoBox.dataset.key !== html) { whoBox.innerHTML = html; whoBox.dataset.key = html; }
   }
 
@@ -380,8 +467,9 @@
   }
 
   whoBox.addEventListener('click', (e) => {
-    if (e.target.dataset.who !== 'save' || !S.activeChar) return;
-    S.charClass[S.activeChar] = activeClass();
+    if (e.target.dataset.who !== 'save') return;
+    if (S.activeChar) S.charClass[S.activeChar] = activeClass();
+    S.eraSet = true;
     saveSettings();
     renderWho();
   });
@@ -389,6 +477,7 @@
     const t = e.target, w = t.dataset.who;
     if (w === 'char') S.activeChar = t.value;
     if (w === 'cls') { if (S.activeChar) S.charClass[S.activeChar] = t.value; else S.defaultClass = t.value; }
+    if (w === 'era') { S.era = t.value; S.eraSet = true; }
     if (w === 'order') S.orders[activeClass()] = t.value;
     if (w === 'worder') { S.weaponOrders = S.weaponOrders || {}; S.weaponOrders[activeClass()] = t.value; }
     profileChanged();
@@ -490,14 +579,14 @@
   function renderSettings() {
     const opt = (list, cur) => list.map((v) => `<option ${v === cur ? 'selected' : ''}>${esc(v)}</option>`).join('');
     setBox.innerHTML = `
-      <div class="row">Compare against <select data-k="era">${opt(ERAS, S.era)}</select> and older ·
-        Prestige <select data-k="prestige">${opt(['Include', 'Exclude'], S.prestige)}</select></div>
+      <div class="row">Prestige <select data-k="prestige">${opt(['Include', 'Exclude'], S.prestige)}</select></div>
       <div class="row"><label><input type="checkbox" data-k="matchWeaponType" ${S.matchWeaponType ? 'checked' : ''}> Compare weapons/shields only against the same type</label></div>
       <div class="row">Auction badges <select data-k="badgeStyle">${['icon', 'slot'].map((v) => `<option value="${v}" ${S.badgeStyle === v ? 'selected' : ''}>${v === 'icon' ? 'Item icon' : 'Slot shape'}</option>`).join('')}</select></div>
       <div class="row"><label><input type="checkbox" data-k="autoAuctions" ${S.autoAuctions ? 'checked' : ''}> Check new auctions automatically</label></div>
       <div class="row"><label><input type="checkbox" data-k="hideUnusable" ${S.hideUnusable ? 'checked' : ''}> Hide auctions my class can't use, and Dream Fragments</label></div>
-      <div class="odr-muted">Class and sort are set at the top of the panel, per character. They follow OpenDKP's Character
-        dropdown, and a character's class is learned when you open its OpenDKP character page.</div>`;
+      <div class="odr-muted">Class, era and sorts are set at the top of the panel. They, your characters and Prestige are kept
+        separately for each OpenDKP site (this one: ${esc(SITE)}), so the same character name on another server doesn't mix.
+        Class follows OpenDKP's Character dropdown, and is learned when you open the character's OpenDKP page.</div>`;
   }
 
   setBox.addEventListener('change', (e) => {
@@ -532,7 +621,7 @@
   const STAT_SKIP = new Set(['Icon', 'Name', 'Type', 'Score', 'Source']);
 
   function rankHtml(r, item) {
-    const head = `<b>${esc(r.ch.cls)}</b> <span class="odr-muted">(${esc(r.ch.order)})</span>`;
+    const head = `<b>${esc(r.ch.cls)}</b> ${r.slot ? esc(r.slot) + ' ' : ''}<span class="odr-muted">(${esc(r.ch.order)})</span>`;
     if (r.error) return `<div class="odr-rank">${head} <span class="odr-err">${esc(r.error)}</span></div>`;
     if (!r.usable) return `<div class="odr-rank">${head} <span class="odr-badge odr-no">can't use</span></div>`;
     const full = RL + r.path;
@@ -570,6 +659,7 @@
     return `<div class="odr-card">
       <div class="odr-title">${item.icon ? `<img src="${esc(item.icon.startsWith('//') ? 'https:' + item.icon : item.icon)}">` : ''}
         <a href="${esc(item.href)}" target="_blank">${esc(item.name)}</a> <span class="odr-muted">${esc(meta)}</span></div>
+      ${item.askedFor ? `<div class="odr-warn">≈ Close match: RaidLoot has no “${esc(item.askedFor)}”, only this spelling.</div>` : ''}
       ${item.outOfEra ? `<div class="odr-warn">⚠ Not found in ${esc(eraSource())} — this item is from a later expansion.</div>` : ''}
       <div class="odr-muted">${esc(i.flags.join(' '))}${i.classes ? ' · ' + esc(i.classes) : ''}</div>
       <div class="odr-muted">${esc(i.source)}</div>
@@ -745,7 +835,7 @@
         item.info = parseInfo(item);
         item.outOfEra = f.outOfEra;
         const ch = activeProfile();
-        const ranks = [await rankFor(item, ch).catch((e) => ({ ch, error: e.message }))];
+        const ranks = await ranksFor(item, ch);
         return { item, ranks };
       }));
       return Object.assign({}, f, { items });
@@ -755,7 +845,7 @@
     return p;
   }
 
-  // Best result across all your classes: 'good' | 'ok' | 'meh' | 'no' (nobody can use) | 'unknown'
+  // Best result across the item's slots: 'good' | 'ok' | 'meh' | 'no' (nobody can use) | 'unknown'
   function summarize(ev) {
     if (!ev.items.length) return { state: 'unknown', label: '?' };
     let best = null, anyUsable = false, anyError = false;
@@ -763,18 +853,23 @@
       if (r.error) { anyError = true; return; }
       if (!r.usable) return;
       anyUsable = true;
-      if (r.idx >= 0 && (!best || r.idx < best.idx)) best = { idx: r.idx, cls: r.ch.cls };
+      if (r.idx >= 0 && (!best || r.idx < best.idx)) best = { idx: r.idx, cls: r.ch.cls, slot: r.slot };
     }));
     const info0 = ev.items[0].item.info || {};
     const tier = info0.tier;
-    const icon = iconKey(info0.slot, info0.type);
+    const icon = iconKey(best ? best.slot : (info0.slots || [])[0], info0.type);
+    // Several slots: the badge shows the best one, the tooltip lists them all ("Ear #12, Fingers #4").
+    const ranked = ev.items[0].ranks.filter((r) => r.usable);
+    const perSlot = ranked.length > 1 ? ranked.map((r) => r.slot + (r.idx >= 0 ? ' #' + (r.idx + 1) : ' unranked')).join(', ') : '';
+    const partial = anyError;   // a slot's lookup failed: show what we have, but don't remember it
     const img0 = ev.items[0].item.icon || '';
     const img = img0 ? (img0.startsWith('//') ? 'https:' + img0 : img0) : '';
-    const t = tier ? ' · ' + tier.short : '';
-    const tip = (x) => [x, tier && tier.label].filter(Boolean).join(' — ');
-    if (!anyUsable) return anyError ? { state: 'unknown', icon, img, label: '?' } : { state: 'no', icon, img, num: '✗', label: '✗', cls: tip(activeClass() + " can't use") };
-    if (!best) return { state: 'meh', icon, img, num: '—', label: '—' + t, cls: tip('Not in the ranked list') };
-    return { state: best.idx < 3 ? 'good' : best.idx < 10 ? 'ok' : 'meh', icon, img, num: String(best.idx + 1), label: '#' + (best.idx + 1) + t, cls: tip(best.cls + ' rank #' + (best.idx + 1)) };
+    const close = ev.items[0].item.askedFor ? ev.items[0].item.name : '';
+    const t = (tier ? ' · ' + tier.short : '') + (close ? ' ≈' : '');
+    const tip = (x) => [x, tier && tier.label, close && `matched to “${close}”`].filter(Boolean).join(' — ');
+    if (!anyUsable) return anyError ? { state: 'unknown', icon, img, label: '?' } : { state: 'no', icon, img, num: '✗', label: '✗' + (close ? ' ≈' : ''), cls: tip(activeClass() + " can't use") };
+    if (!best) return { state: 'meh', partial, icon, img, num: '—', label: '—' + t, cls: tip('Not in the ranked list') };
+    return { state: best.idx < 3 ? 'good' : best.idx < 10 ? 'ok' : 'meh', partial, icon, img, num: String(best.idx + 1), label: '#' + (best.idx + 1) + (perSlot ? ' ' + best.slot : '') + t, cls: tip(best.cls + ' ' + (perSlot || 'rank #' + (best.idx + 1))) };
   }
 
   // Summaries are remembered across page loads (3 days), per class / sort / expansion, so a reload
@@ -782,14 +877,14 @@
   const PCACHE_TTL = 3 * 24 * 3600 * 1000, PCACHE_MAX = 600;
   let pcache = {};
   try { pcache = JSON.parse(GM_getValue('sumcache', '{}')) || {}; } catch (e) { pcache = {}; }
-  const pkey = (name) => [norm(name), activeClass(), activeOrder(), activeWeaponOrder(), S.era, S.prestige, S.matchWeaponType ? 1 : 0].join('|');
+  const pkey = (name) => ['v2', norm(name), activeClass(), activeOrder(), activeWeaponOrder(), S.era, S.prestige, S.matchWeaponType ? 1 : 0].join('|');
   function pcacheGet(name) {
     const e = pcache[pkey(name)];
     return e && Date.now() - e.t < PCACHE_TTL ? e.s : null;
   }
   let pcacheTimer = null;
   function pcachePut(name, sum) {
-    if (!sum || sum.state === 'pending' || sum.state === 'unknown') return;
+    if (!sum || sum.partial || sum.state === 'pending' || sum.state === 'unknown') return;
     pcache[pkey(name)] = { t: Date.now(), s: sum };
     clearTimeout(pcacheTimer);
     pcacheTimer = setTimeout(() => {
@@ -819,9 +914,11 @@
     while (bgActive < 2 && bgQueue.length) {
       const name = bgQueue.shift();
       bgActive++;
+      const key = pkey(name);                              // class/era may change while the lookup is running:
+      const current = () => pkey(name) === key;            // then the answer is stale and a new lookup is queued
       evaluate(name)
-        .then((ev) => { const sum = summarize(ev); summaries.set(norm(name), sum); pcachePut(name, sum); })
-        .catch(() => summaries.set(norm(name), { state: 'unknown', label: '?' }))
+        .then((ev) => { if (!current()) return; const sum = summarize(ev); summaries.set(norm(name), sum); pcachePut(name, sum); })
+        .catch(() => { if (current()) summaries.set(norm(name), { state: 'unknown', label: '?' }); })
         .finally(() => { renderAuctions(); setTimeout(() => { bgActive--; pumpBg(); }, BG_PAUSE); });
     }
   }
